@@ -54,7 +54,9 @@ const CATEGORY_IMAGES = {
     menu_owner: 'https://i.ibb.co/tPBqm8Pj/file-00000000faa8820892863f11bf1c1adc.png',
     menu_extra: 'https://i.ibb.co/tPBqm8Pj/file-00000000faa8820892863f11bf1c1adc.png',
     menu_ai: 'https://i.ibb.co/tPBqm8Pj/file-00000000faa8820892863f11bf1c1adc.png',
-    menu_stalk: 'https://i.ibb.co/tPBqm8Pj/file-00000000faa8820892863f11bf1c1adc.png'
+    menu_stalk: 'https://i.ibb.co/tPBqm8Pj/file-00000000faa8820892863f11bf1c1adc.png',
+    menu_tools: 'https://files.catbox.moe/6a48t4.png',
+    menu_fun: 'https://files.catbox.moe/6a48t4.png'
 };
 
 // ============================================
@@ -180,7 +182,9 @@ mishu({
             { id: 'menu_owner', title: '👑 ᴏᴡɴᴇʀ' },
             { id: 'menu_extra', title: '📌 ᴇxᴛʀᴀ' },
             { id: 'menu_ai', title: '🤖 ᴀɪ' },
-            { id: 'menu_stalk', title: '👀 sᴛᴀʟᴋ' }
+            { id: 'menu_stalk', title: '👀 sᴛᴀʟᴋ' },
+            { id: 'menu_tools', title: '🧰 ᴛᴏᴏʟs' },
+            { id: 'menu_fun', title: '🎮 ꜰᴜɴ' }
         ];
 
         // ── Send Interactive Message ──────────────────────────
@@ -637,6 +641,53 @@ mishu({
             forwardingScore: 999,
             isForwarded: true
         }
+    }, { quoted: mek });
+});
+
+// ============================================
+// 🧰 TOOLS & 🎮 FUN — dynamic lists (always current)
+// ============================================
+const prefix = (config.PREFIX || '.');
+function buildCategoryList(title, category, emoji) {
+    const list = commands
+        .filter(c => c.category === category && c.pattern && !c.dontAddCommandList)
+        .map(c => `│  ✿ ${prefix}${c.pattern}${c.desc ? ` — ${String(c.desc).replace(/[🌸💖👑]/g,'').trim()}` : ''}`);
+    const body = list.length ? list.join('\n') : '│  ✿ (coming soon)';
+    return `╭────────────────────◇
+│  ✿ ${emoji} ${title} ✿
+│  ✿━━━━━━━━━━━━━━━✿
+${body}
+╰────────────────────○
+> 👑 𝗕𝗢𝗦𝗦 𝗠𝗗 𝗠𝗜𝗡𝗜 👑`;
+}
+
+mishu({
+    pattern: "menu_tools",
+    alias: ["toolsmenu", "toolmenu"],
+    desc: "🧰 Toolkit commands",
+    category: "menu",
+    react: "🧰",
+    filename: __filename
+}, async (mishu, mek, m, { from }) => {
+    await mishu.sendMessage(from, {
+        image: { url: CATEGORY_IMAGES.menu_tools },
+        caption: buildCategoryList('ᴛᴏᴏʟꜱ', 'tools', '🧰'),
+        contextInfo: { mentionedJid: [m.sender], forwardingScore: 999, isForwarded: true }
+    }, { quoted: mek });
+});
+
+mishu({
+    pattern: "menu_fun",
+    alias: ["funmenu"],
+    desc: "🎮 Fun commands",
+    category: "menu",
+    react: "🎮",
+    filename: __filename
+}, async (mishu, mek, m, { from }) => {
+    await mishu.sendMessage(from, {
+        image: { url: CATEGORY_IMAGES.menu_fun },
+        caption: buildCategoryList('ꜰᴜɴ', 'fun', '🎮'),
+        contextInfo: { mentionedJid: [m.sender], forwardingScore: 999, isForwarded: true }
     }, { quoted: mek });
 });
 
