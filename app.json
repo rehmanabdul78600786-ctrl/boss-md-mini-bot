@@ -1,0 +1,24 @@
+{
+  "name": "👑 BOSS MD MINI PAIR",
+  "description": "Session ID generator for BOSS MD MINI — by Abdul Rehman",
+  "logo": "https://files.catbox.moe/prkkzj.png",
+  "repository": "https://github.com/rehmanabdul78600786-ctrl/boss-md-mini-bot",
+  "keywords": [
+    "boss-md-mini",
+    "whatsapp-bot",
+    "abdul-rehman"
+  ],
+  "success_url": "/",
+  "buildpacks": [
+    {
+      "url": "https://github.com/heroku/heroku-buildpack-nodejs#latest"
+    }
+  ],
+  "env": {
+    "MESSAGE": {
+      "description": "Msg Attached With Session ID",
+      "value": "👑 BY || BOSS MD MINI — ABDUL REHMAN",
+      "required": false
+    }
+  }
+}
