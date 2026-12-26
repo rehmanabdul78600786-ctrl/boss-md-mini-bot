@@ -3,6 +3,7 @@ const { mishu, commands } = require('../mishu');
 const config = require('../config');
 const { pic, menuPic, categoryPic } = require('../lib/brand');
 const { sendInteractiveMessage } = require('../lib/buttons');
+const { menuSong } = require('../lib/menuSong');
 
 const GROUPS = [
     ['download', '📥', 'Downloads', ['download', 'music']],
@@ -57,10 +58,12 @@ async function show(conn, mek, { from, pushname }, want) {
             interactiveButtons: [pickList('📂 Doosri category')]
         }, { quoted: mek });
     }
-    return sendInteractiveMessage(conn, from, {
+    await sendInteractiveMessage(conn, from, {
         image: { url: menuPic }, text: home(pushname || 'Boss'), footer: footer(),
         interactiveButtons: [pickList('📂 Menu kholein'), link('📢 Channel', config.CHANNEL_LINK), link('👥 Group', config.GROUP_LINK), link('👑 Owner', `https://wa.me/${[].concat(config.OWNER_NUMBER)[0]}`)]
     }, { quoted: mek });
+    const song = await menuSong();
+    if (song) await conn.sendMessage(from, { audio: { url: song }, mimetype: 'audio/mpeg', ptt: false, branded: true }, { quoted: mek });
 }
 mishu({
     pattern: 'menu', alias: ['help', 'cmds', 'commands', 'list', 'listmenu', 'menu2', 'qmenu', 'start'],

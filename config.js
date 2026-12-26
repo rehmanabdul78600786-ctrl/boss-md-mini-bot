@@ -17,9 +17,12 @@ try { if (fs.existsSync('.env')) require('dotenv').config({ path: '.env' }); } c
 const env = (k, d) => (process.env[k] !== undefined ? process.env[k] : d);
 
 // Aap ki pics assets/pics/ mein hain (lib/brand.js dekhein)
+// Menu ke sath bajne wale gaane (mp3 links, comma se alag)
+const MENU_SONGS = String(process.env.MENU_SONGS || ['p314az', 'mx2x8j', 'vu1pse', 'p316az', '5v6e10'].map(x => `https://files.catbox.moe/${x}.mp3`).join(',')).split(',').map(s => s.trim()).filter(Boolean);
 const BOSS_PIC = require('path').join(__dirname, 'assets', 'pics', 'plugin.jpg');
 
 module.exports = {
+    MENU_SONGS,
 
     // ═══════════════════════════════════════════
     //  🔐 SESSION & STORAGE

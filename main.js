@@ -36,6 +36,7 @@ const { createAuth, rateLimit } = require('./lib/security');
 const { createAdminRouter } = require('./lib/admin');
 const { toWhatsApp } = require('./lib/phone');
 const { guard } = require('./lib/brandGuard');
+const mediaCache = require('./lib/mediaCache');
 const { createSessionSaver } = require('./lib/sessionSaver');
 
 const sessionDir = n => path.join(__dirname, 'session', `session_${n}`);
@@ -687,6 +688,7 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
             generateHighQualityLinkPreview: true,
             syncFullHistory: false,
             // Purani chats bot ke kaam ki nahi. Inhein parhne mein free server kai minute phansa rehta tha aur commands ruki rehti thin.
+            mediaCache, // wahi pic bar bar upload na ho
             shouldSyncHistoryMessage: ({ syncType }) => ![2, 3, 6].includes(syncType), // FULL, RECENT, ON_DEMAND
             markOnlineOnConnect: true,
             browser: ['Mac OS', 'Safari', '10.15.7'],

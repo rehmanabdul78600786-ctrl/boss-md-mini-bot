@@ -217,7 +217,7 @@ test('gaana, video, reel, AI: pehla server band ho to agla chalta hai, sab band 
         const ok = { '/downloader/ytmp3v1': { result: { downloadUrl: `http://127.0.0.1:${api.address().port}/a.mp3` } }, '/downloader/ytmp4v1': { result: { url: 'https://cdn.example/v.mp4' } }, '/downloader/igdlv2': { result: { media: [{ type: 'video', url: 'https://cdn.example/r.mp4' }, { type: 'image', url: 'https://cdn.example/p.jpg' }] } }, '/ai/gemini': { result: { response: 'Karachi' } } }[u.pathname];
         r.writeHead(alive && ok ? 200 : 500, { 'content-type': 'application/json' }); r.end(JSON.stringify(alive && ok ? { status: true, ...ok } : { status: false }));
     }).listen(0); await new Promise(r => api.once('listening', r));
-    const { files, nums: [n] } = seed(1), bot = await startBot(newDb(files), ++port, { QADEER_API_URL: `http://127.0.0.1:${api.address().port}`, NO_PROXY: '*', no_proxy: '*' }); t.after(() => { api.close(); return bot.stop(); });
+    const { files, nums: [n] } = seed(1), bot = await startBot(newDb(files), ++port, { MENU_SONGS: `http://127.0.0.1:${api.address().port}/a.mp3`, QADEER_API_URL: `http://127.0.0.1:${api.address().port}`, NO_PROXY: '*', no_proxy: '*' }); t.after(() => { api.close(); return bot.stop(); });
     await bot.login(); await bot.until(x => x.users[0]?.status === 'online'); await bot.tell({ cmd: 'spy', number: n });
     const ask = async text => { bot.sent.length = 0; await bot.tell({ cmd: 'message', number: n, text }); for (let i = 0; i < 300 && !bot.sent.some(s => s.react && /✅|❌/.test(s.react.text)); i++) await sleep(100); await sleep(150); return bot.sent.filter(s => !s.react); };
     const song = await ask('.song https://youtu.be/dQw4w9WgXcQ');
@@ -228,6 +228,26 @@ test('gaana, video, reel, AI: pehla server band ho to agla chalta hai, sab band 
     assert.equal((await ask('.video https://youtu.be/dQw4w9WgXcQ')).find(s => s.video)?.video.url, 'https://cdn.example/v.mp4');
     const reel = await ask('.ig https://instagram.com/reel/abc'); assert.deepEqual(reel.map(s => s.video ? 'v' : 'i'), ['v', 'i']);
     assert.match((await ask('.ai salam'))[0].text, /Karachi/);
+    // .menu ke sath gaana, BOSS ke cover ke sath
+    bot.sent.length = 0; await bot.tell({ cmd: 'message', number: n, text: '.menu' });
+    for (let i = 0; i < 100 && !bot.sent.some(s => s.audio); i++) await sleep(100);
+    assert.equal(bot.sent.filter(s => s.interactive).length, 1);
+    const songs = bot.sent.filter(s => s.audio); assert.equal(songs.length, 1); assert.equal(songs[0].branded, undefined);
+    const menuTags = require('node-id3').read(songs[0].audio.url); assert.equal(menuTags.artist, 'BOSS MD MINI'); assert.ok(menuTags.image);
     alive = false; const bad = await ask('.fb https://facebook.com/x'); assert.equal(bad.length, 1); assert.match(bad[0].text, /abhi nahi chal saka/);
     assert.match((await ask('.tiktok salam'))[0].text, /link bhejein/);
+});
+
+test('.ping: aik hi message chalta rehta hai, design aur asli ms ke sath, pic aik dafa upload', async t => {
+    const { files, nums: [n] } = seed(1), bot = await startBot(newDb(files), ++port); t.after(bot.stop); await bot.login();
+    await bot.until(x => x.users[0]?.status === 'online'); await bot.tell({ cmd: 'spy', number: n });
+    await bot.tell({ cmd: 'message', number: n, text: '.ping3' });
+    for (let i = 0; i < 90 && !bot.sent.some(s => /ʙᴇꜱᴛ/.test(s.caption || '')); i++) await sleep(100);
+    const all = bot.sent.filter(s => s.image); assert.equal(all.filter(s => !s.edit).length, 1); assert.equal(all.filter(s => s.edit).length, 4);
+    assert.match(all[0].caption, /𝗕𝗢𝗦𝗦 𝗠𝗗 𝗠𝗜𝗡𝗜/); assert.equal(new Set(all.map(s => s.image.url)).size, 1);
+
+    const { generateWAMessageContent } = await import('@whiskeysockets/baileys'), mediaCache = require('../lib/mediaCache'); let uploads = 0;
+    const upload = async () => { uploads++; return { mediaUrl: 'https://x/y', directPath: '/y' }; };
+    for (let i = 0; i < 5; i++) { const m = await generateWAMessageContent({ image: { url: all[0].image.url }, caption: `q${i}` }, { upload, mediaCache }); assert.equal(m.imageMessage.caption, `q${i}`); }
+    assert.equal(uploads, 1);
 });

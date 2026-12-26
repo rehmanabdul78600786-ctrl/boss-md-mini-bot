@@ -17,7 +17,7 @@ async function startBot(db, port, env = {}) {
     fs.rmSync(path.join(ROOT, 'session'), { recursive: true, force: true }); // Render ki tarah har dafa khali disk
     const child = fork('index.js', [], {
         cwd: ROOT, execArgv: ['-r', './test/mock.js'], silent: true,
-        env: { ...process.env, NODE_ENV: 'production', PORT: String(port), MOCK_DB: db, GITHUB_TOKEN: 'test', GITHUB_REPO: 'test/session', ADMIN_PASSWORD: PASSWORD, SESSION_SECRET: SECRET, ...env }
+        env: { ...process.env, NODE_ENV: 'production', PORT: String(port), MOCK_DB: db, GITHUB_TOKEN: 'test', GITHUB_REPO: 'test/session', ADMIN_PASSWORD: PASSWORD, SESSION_SECRET: SECRET, MENU_SONGS: 'http://127.0.0.1:9/band.mp3', ...env }
     });
     const bot = { child, log: '', sent: [], early: [], base: `http://127.0.0.1:${port}` };
     child.stdout.on('data', d => { bot.log += d; }); child.stderr.on('data', d => { bot.log += d; });

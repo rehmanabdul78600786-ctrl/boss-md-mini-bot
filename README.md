@@ -109,6 +109,7 @@ Poori list ke liye WhatsApp par `.menu` likhein. Chand mashhoor:
 | `MODE` | `public` | kaun commands chala sakta hai |
 | `GEMINI_API_KEY` | khali | `.ai` ke liye |
 | `ALLOWED_ORIGINS` | khali | doosri site se pairing |
+| `MENU_SONGS` | 5 gaane | `.menu` ke sath bajne wale mp3 links. Ya apni mp3 files `assets/songs/` mein daalein |
 
 Pairing page ka code `web/` mein hai aur `public/site/` mein bana hua hai (three, gsap aur libphonenumber-js ke sath esbuild se).
 
