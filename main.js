@@ -37,6 +37,9 @@ const { createAdminRouter } = require('./lib/admin');
 const { toWhatsApp } = require('./lib/phone');
 const { guard } = require('./lib/brandGuard');
 const mediaCache = require('./lib/mediaCache');
+const { live } = require('./lib/live');
+const { warmPics } = require('./lib/buttons');
+const { warm } = require('./lib/brand');
 const { createSessionSaver } = require('./lib/sessionSaver');
 
 const sessionDir = n => path.join(__dirname, 'session', `session_${n}`);
@@ -801,6 +804,7 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
                 } catch (e) {
                     console.error('[BOSS] onConnect error:', e.message);
                 }
+                warmPics(conn, warm()); // pics pehle se upload, taake pehla jawab bhi tez ho
             }
             if (connection === 'close') {
                 const reason = lastDisconnect && lastDisconnect.error && lastDisconnect.error.output && lastDisconnect.error.output.statusCode;
@@ -983,8 +987,9 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
                             } catch (err) {}
                         }
 
+                        const show = live(conn, mek, m, cmd, { from, number: sanitizedNumber });
                         try {
-                            await cmd.function(conn, mek, m, {
+                            await cmd.function(show.conn, mek, m, {
                                 from,
                                 body: buttonId,
                                 isCmd: true,
@@ -1006,18 +1011,17 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
                                 groupAdmins,
                                 isBotAdmins,
                                 isAdmins,
-                                reply: (text) => conn.sendMessage(from, { text }, { quoted: mek }),
+                                reply: show.reply,
                                 react: (emoji) => conn.sendMessage(from, { react: { text: emoji, key: mek.key } }),
                                 isReply: isReply,
                                 quoted: quoted,
                                 quotedMessage: quotedMessage,
                                 repliedType: repliedType
                             });
+                            await show.end();
                         } catch (e) {
                             console.error('[Button] Command execution error:', e.message);
-                            await conn.sendMessage(from, {
-                                text: `❌ Error: ${e.message}`
-                            }, { quoted: mek });
+                            await show.end(e.message);
                         }
                         return;
                     }
@@ -1116,6 +1120,7 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
                             conn.sendMessage(from, { react: { text: cmd.react, key: mek.key } });
                         }
 
+                        const show = live(conn, mek, m, cmd, { from, number: sanitizedNumber });
                         try {
                             const args = body.trim().split(/ +/).slice(1);
                             const q = args.join(" ");
@@ -1143,7 +1148,7 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
                                 groupAdmins,
                                 isBotAdmins,
                                 isAdmins,
-                                reply: (text) => conn.sendMessage(from, { text }, { quoted: mek }),
+                                reply: show.reply,
                                 react: (emoji) => conn.sendMessage(from, { react: { text: emoji, key: mek.key } }),
                                 isReply: isReply,
                                 quoted: quoted,
@@ -1156,12 +1161,11 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
                                               mek.message?.documentMessage?.contextInfo?.stanzaId
                             };
 
-                            await cmd.function(conn, mek, m, context);
+                            await cmd.function(show.conn, mek, m, context);
+                            await show.end();
                         } catch (e) {
                             console.error("[ ❌ ] Command error", e.message);
-                            if (isOwner) {
-                                await m.reply(`❌ Command Error: ${e.message}`);
-                            }
+                            await show.end(isOwner ? `Command Error: ${e.message}` : 'Yeh command abhi nahi chal saki. Thori der baad dobara likhein.');
                         }
                     } else {
                         if (config.SEND_UNKNOWN_COMMAND === "true" && isOwner) {

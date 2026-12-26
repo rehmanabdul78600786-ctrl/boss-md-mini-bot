@@ -3,14 +3,9 @@ const config = require('../config');
 
 // Boss style formatter
 function mishuStyle(title, value, status) {
-    return `
-*╭─────💕⃝🕊️ 𝗕𝗢𝗦𝗦 𝗠𝗗 💕⃝🕊️──────◇*
-*│❀ 🎮 ${title}:* ${value}
-*│❀ ⚙️ 𝐒𝐭𝐚𝐭𝐮𝐬:* ${status}
-*╰┄─̣┄─̇─̣┄─̇─̣┄─̇─̣┄─̇─̣─̇─̣─᛭*
-
-> ${config.DESCRIPTION || 'ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴹᴿᴀʙᴅᴜʟ ʀᴇʜᴍᴀɴ  🤍'}
-`;
+    return `╔══❰ 🎭 ${title} ❱══⬣
+║ ${String(value).split('\n').join('\n║ ')} ${status || ''}
+╚══════════════════⬣`;
 }
 
 // ============================================

@@ -11,7 +11,7 @@ const config = require('../config');
 
 const FOOT = `> 👑 *BOSS MD MINI* • ${config.WEBSITE || 'https://boss-abdul-rehman.vercel.app'}`;
 function box(title, body, status = '🎮') {
-    return `╭━━〔 🎮 ${title} 〕━━⬣\n┃ ${String(body).split('\n').join('\n┃ ')}\n┃ ⚙️ ${status}\n╰━━━━━━━━━━━━━⬣\n\n${FOOT}`;
+    return `╭━━〔 🎮 ${title} 〕━━⬣\n┃ ${String(body).split('\n').join('\n┃ ')}${/[a-z]/i.test(status) ? `\n┃ ${status}` : ''}\n╰━━━━━━━━━━━━━⬣\n\n${FOOT}`;
 }
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const rnd = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;

@@ -109,11 +109,12 @@ Poori list ke liye WhatsApp par `.menu` likhein. Chand mashhoor:
 | `MODE` | `public` | kaun commands chala sakta hai |
 | `GEMINI_API_KEY` | khali | `.ai` ke liye |
 | `ALLOWED_ORIGINS` | khali | doosri site se pairing |
+| `LIVE_ANIMATION` | `true` | `false` karein to jawab bina animation ke. WhatsApp par: `.animation on/off` |
 | `MENU_SONGS` | 5 gaane | `.menu` ke sath bajne wale mp3 links. Ya apni mp3 files `assets/songs/` mein daalein |
 
 Pairing page ka code `web/` mein hai aur `public/site/` mein bana hua hai (three, gsap aur libphonenumber-js ke sath esbuild se).
 
-Pics badalni hon: "Connected" message `assets/connect.jpg`, menu `assets/menu.jpg`, owner `assets/owner.jpg`, gaane `assets/song.jpg` aur mp3 ka cover `assets/cover.jpg`, categories `assets/menu/`, baqi commands `assets/pics/` (zyada daalein to bari bari lagti hain).
+Pics badalni hon: "Connected" message `assets/connect.jpg`, menu `assets/menu-pics/` (bari bari), owner `assets/owner.jpg`, gaane `assets/song.jpg` aur mp3 ka cover `assets/cover.jpg`, categories `assets/boss.jpg`, mazahiya commands `assets/fun.jpg`, baqi commands `assets/pics/` (zyada daalein to bari bari lagti hain).
 
 Baqi sab [`config.js`](config.js) mein. Test: `npm test` (GitHub aur WhatsApp naqli hote hain).
 

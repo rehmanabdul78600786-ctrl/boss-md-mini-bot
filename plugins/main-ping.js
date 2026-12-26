@@ -25,7 +25,7 @@ const run = steps => async (conn, mek, m, { from }) => {
     const avg = Math.round(times.reduce((a, b) => a + b, 0) / times.length), best = Math.min(...times);
     await edit(`${box([`⏳ ᴛᴏᴛᴀʟ ᴛɪᴍᴇ: ${Math.round((Date.now() - start) / 1000)}s`, `⚡ ʙᴇꜱᴛ ᴍꜱ: ${best}ms`, `📊 ᴀᴠɢ ᴍꜱ: ${avg}ms`, grade(avg)])}\n\n🔥 𝗕𝗼𝘁 𝗶𝘀 ${grade(avg)}\n💫 𝗧𝗵𝗮𝗻𝗸 𝘆𝗼𝘂 𝗳𝗼𝗿 𝘁𝗲𝘀𝘁𝗶𝗻𝗴! ✨\n\n👑 𝗕𝗢𝗦𝗦 𝗠𝗗 𝗠𝗜𝗡𝗜 👑\n\n📍 ᴜꜱᴇ .ᴍᴇɴᴜ ꜰᴏʀ ᴄᴏᴍᴍᴀɴᴅꜱ 💕`);
 };
-const add = (pattern, alias, desc, steps) => mishu({ pattern, alias, desc, category: 'main', react: '👑', filename: __filename }, run(steps));
+const add = (pattern, alias, desc, steps) => mishu({ pattern, alias, desc, category: 'main', own: true, react: '👑', filename: __filename }, run(steps));
 add('ping', ['speed', 'pong', 'test', 'latency', 'check'], 'Bot ki raftaar', 6);
 add('ping2', ['test2', 'speed2', 'check2'], 'Bot ki raftaar, 10 second', 10);
 add('ping3', ['fast', 'speed3', 'quick'], 'Bot ki raftaar, 3 second', 3);

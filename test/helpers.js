@@ -25,6 +25,9 @@ async function startBot(db, port, env = {}) {
     let id = 0;
     bot.tell = m => new Promise(res => { const n = ++id; const on = r => { if (r.ok === n) { child.off('message', on); res(r); } }; child.on('message', on); child.send({ ...m, id: n }); });
     bot.stop = () => new Promise(res => { if (child.exitCode != null || child.signalCode) return res(); child.on('exit', res); child.kill('SIGTERM'); });
+    // Jab tak naye message ya edit ate rahen, ruko
+    bot.still = async (quiet = 1600) => { for (let n = -1, i = 0; n !== bot.sent.length && i < 12; i++) { n = bot.sent.length; await sleep(quiet); } };
+    bot.screen = () => { const m = new Map(); bot.sent.forEach((s, i) => { if (s.react) return; const k = s._id || `i${i}`; m.set(k, { ...(m.get(k) || {}), ...s }); }); return [...m.values()]; };
     bot.get = (p, o) => fetch(bot.base + p, { redirect: 'manual', ...o });
     bot.login = async () => {
         const r = await bot.get('/admin/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: PASSWORD }) });

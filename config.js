@@ -23,6 +23,7 @@ const BOSS_PIC = require('path').join(__dirname, 'assets', 'pics', 'plugin.jpg')
 
 module.exports = {
     MENU_SONGS,
+    LIVE_ANIMATION: String(process.env.LIVE_ANIMATION || 'true').toLowerCase(), // 'false' = seedhe jawab
 
     // ═══════════════════════════════════════════
     //  🔐 SESSION & STORAGE

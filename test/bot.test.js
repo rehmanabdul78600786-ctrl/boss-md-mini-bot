@@ -171,7 +171,7 @@ test('jura hua user connection timeout (408) par khud wapas jurta hai', async t 
 test('aik command par aik jawab; dobara aya, purana ya sath aya message bhi theek chalta hai', async t => {
     const { files, nums: [n] } = seed(1), bot = await startBot(newDb(files), ++port); t.after(bot.stop); await bot.login();
     await bot.until(x => x.users[0]?.status === 'online'); await bot.tell({ cmd: 'spy', number: n });
-    const send = async (text, o = {}) => { bot.sent.length = 0; await bot.tell({ cmd: 'message', number: n, text, ...o }); if (o.twice) await bot.tell({ cmd: 'message', number: n, text, ...o }); await sleep(900); return bot.sent.filter(s => !s.react && !s.edit); };
+    const send = async (text, o = {}) => { bot.sent.length = 0; await bot.tell({ cmd: 'message', number: n, text, ...o }); if (o.twice) await bot.tell({ cmd: 'message', number: n, text, ...o }); await bot.still(); return bot.screen(); };
     assert.equal((await send('.ping', { mid: 'AAA', twice: true })).length, 1, 'wahi message do dafa aye to aik jawab');
     assert.equal((await send('.ping', { at: Math.floor(Date.now() / 1000) - 900 })).length, 0, '15 minute purane message ka jawab nahi');
     for (const c of ['.menu', '.menu all', '.menu download', '.runtime', '.owner', '.online', '.settings']) assert.equal((await send(c)).length, 1, c);
@@ -181,9 +181,11 @@ const menu = (await send('.menu'))[0].interactive;
     // Sahi pic sahi jagah: message ki pic ka nishan (sha256) asli file se milta ho
     const sha = f => require('crypto').createHash('sha256').update(require('fs').readFileSync(require('path').join(__dirname, '../assets', f))).digest('base64');
     const picOf = s => { const h = JSON.parse(s.interactive).interactiveMessage.header.imageMessage.fileSha256; return typeof h === 'string' ? h : Buffer.from(h.data || Object.values(h)).toString('base64'); };
-    assert.equal(picOf((await send('.menu'))[0]), sha('menu.jpg'), '.menu ki pic');
+    assert.deepEqual([picOf((await send('.menu'))[0]), picOf((await send('.menu'))[0])].sort(), [sha('menu-pics/raat.jpg'), sha('menu-pics/dog.jpg')].sort(), '.menu ki pics');
     assert.equal(picOf((await send('.owner'))[0]), sha('owner.jpg'), '.owner ki pic');
-    assert.equal(picOf((await send('.groupmenu'))[0]), sha('menu/group.jpg'), 'category ki pic');
+    assert.equal(picOf((await send('.groupmenu'))[0]), sha('boss.jpg'), 'category ki pic');
+    assert.equal(picOf((await send('.funmenu'))[0]), sha('fun.jpg'), 'fun ki pic');
+    const mood = await send('.angry'); assert.equal(mood.length, 1); assert.match(mood[0].image.url, /fun\.jpg/);
     assert.match((await send('.runtime'))[0].image.url, /pics\/plugin\.jpg/);
 });
 test('bot mein kisi aur bot ka naam, channel ya number nahi', () => {
@@ -219,14 +221,15 @@ test('gaana, video, reel, AI: pehla server band ho to agla chalta hai, sab band 
     }).listen(0); await new Promise(r => api.once('listening', r));
     const { files, nums: [n] } = seed(1), bot = await startBot(newDb(files), ++port, { MENU_SONGS: `http://127.0.0.1:${api.address().port}/a.mp3`, QADEER_API_URL: `http://127.0.0.1:${api.address().port}`, NO_PROXY: '*', no_proxy: '*' }); t.after(() => { api.close(); return bot.stop(); });
     await bot.login(); await bot.until(x => x.users[0]?.status === 'online'); await bot.tell({ cmd: 'spy', number: n });
-    const ask = async text => { bot.sent.length = 0; await bot.tell({ cmd: 'message', number: n, text }); for (let i = 0; i < 300 && !bot.sent.some(s => s.react && /✅|❌/.test(s.react.text)); i++) await sleep(100); await sleep(150); return bot.sent.filter(s => !s.react); };
+    const ask = async text => { bot.sent.length = 0; await bot.tell({ cmd: 'message', number: n, text }); for (let i = 0; i < 300 && !bot.sent.some(s => s.react && /✅|❌/.test(s.react.text)); i++) await sleep(100); await bot.still(); return bot.screen(); };
     const song = await ask('.song https://youtu.be/dQw4w9WgXcQ');
+    assert.equal(song.filter(s => s.audio).length, 1);
     assert.match(song.find(s => s.image).image.url, /assets\/song\.jpg$/);
     const mp3 = song.find(s => s.audio).audio, tags = require('node-id3').read(Buffer.from(mp3.data || mp3));
     assert.equal(tags.artist, 'BOSS MD MINI'); assert.ok(tags.image.imageBuffer.equals(require('fs').readFileSync(require('path').join(__dirname, '../assets/cover.jpg'))), 'gaane par Boss ka cover');
     assert.ok(!Buffer.from(mp3.data || mp3).includes('Arslan'));
     assert.equal((await ask('.video https://youtu.be/dQw4w9WgXcQ')).find(s => s.video)?.video.url, 'https://cdn.example/v.mp4');
-    const reel = await ask('.ig https://instagram.com/reel/abc'); assert.deepEqual(reel.map(s => s.video ? 'v' : 'i'), ['v', 'i']);
+    const reel = await ask('.ig https://instagram.com/reel/abc'); assert.deepEqual(reel.filter(s => s.video || s.image).map(s => s.video ? 'v' : 'i'), ['v', 'i']);
     assert.match((await ask('.ai salam'))[0].text, /Karachi/);
     // .menu ke sath gaana, BOSS ke cover ke sath
     bot.sent.length = 0; await bot.tell({ cmd: 'message', number: n, text: '.menu' });
@@ -250,4 +253,36 @@ test('.ping: aik hi message chalta rehta hai, design aur asli ms ke sath, pic ai
     const upload = async () => { uploads++; return { mediaUrl: 'https://x/y', directPath: '/y' }; };
     for (let i = 0; i < 5; i++) { const m = await generateWAMessageContent({ image: { url: all[0].image.url }, caption: `q${i}` }, { upload, mediaCache }); assert.equal(m.imageMessage.caption, `q${i}`); }
     assert.equal(uploads, 1);
+});
+
+test('live design: loader chalta hai, wahi message jawab banta hai, frame lagta hai, kabhi latakta nahi', async () => {
+    const { live, setQuiet } = require('../lib/live'), { frame, dress } = require('../lib/design');
+    const make = () => { const log = []; let n = 0; return { log, sendMessage: async (jid, c) => { const id = c.edit ? c.edit.id : `k${++n}`; log.push({ jid, id, ...c }); return { key: { id } }; } }; };
+    const cmd = { pattern: 'ai', category: 'ai' }, at = { from: 'x@s', number: '1' };
+    // sust command
+    let c = make(), s = live(c, {}, {}, cmd, at); await sleep(2900); await s.reply('Lahore bohat bara sheher hai. '.repeat(8)); await s.end();
+    assert.equal(new Set(c.log.map(x => x.id)).size, 1, 'aik hi message'); assert.ok(c.log.length >= 5); assert.match(c.log[0].text, /▰/);
+    assert.match(c.log.at(-1).text, /Lahore/); assert.ok(!/▌|▰/.test(c.log.at(-1).text)); const before = c.log.length; await sleep(1500); assert.equal(c.log.length, before, 'khatam hone ke baad kuch nahi hilta');
+    // media: loader band, phir media
+    c = make(); s = live(c, {}, {}, { pattern: 'song', category: 'download' }, at); await sleep(1200); await s.conn.sendMessage('x@s', { audio: 'a' }); await s.end(); assert.match(c.log.at(-2).text, /Tayyar hai/); assert.equal(c.log.at(-1).audio, 'a');
+    // chup command aur crash
+    c = make(); s = live(c, {}, {}, cmd, at); await sleep(1200); await s.end(); assert.match(c.log.at(-1).text, /Ho gaya/);
+    c = make(); s = live(c, {}, {}, cmd, at); await s.end('toot gaya'); assert.match(c.log.at(-1).text, /toot gaya/);
+    // tag seedha jata hai, off par animation nahi
+    c = make(); s = live(c, {}, {}, { pattern: 'tagall', category: 'group' }, at); await s.conn.sendMessage('x@s', { text: '@1', mentions: ['1@s'] }); await s.end(); assert.equal(c.log.length, 1); assert.deepEqual(c.log[0].mentions, ['1@s']);
+    // edit band ho to bhi jawab pohanchta hai
+    c = make(); const real = c.sendMessage; c.sendMessage = async (j, x) => { if (x.edit) throw new Error('edit band'); return real(j, x); };
+    s = live(c, {}, {}, cmd, at); await s.reply('jawab'); await s.end(); assert.match(c.log.at(-1).text, /jawab/);
+    // aik sath zyada commands: hadd ke baad seedha jawab, aur ginti wapas khali hoti hai
+    const many = Array.from({ length: 9 }, () => { const x = make(); return [x, live(x, {}, {}, cmd, at)]; }); await Promise.all(many.map(async ([, l]) => { await l.reply('hi'); await l.end(); }));
+    assert.equal(many.filter(([x]) => x.log.length === 1).length, 3); c = make(); s = live(c, {}, {}, cmd, at); await s.reply('hi'); await s.end(); assert.ok(c.log.length > 1);
+    setQuiet('1', true); c = make(); s = live(c, {}, {}, cmd, at); await s.reply('ok'); await s.end(); assert.equal(c.log.length, 1); setQuiet('1', false);
+    // fun: wahi pic, wahi message, sirf caption badalta hai; tag pehle message mein hi hota hai
+    c = make(); s = live(c, {}, {}, { pattern: 'iq', category: 'fun' }, at); await s.conn.sendMessage('x@s', { text: 'Score: 99', mentions: ['1@s'] }); await s.end();
+    assert.equal(new Set(c.log.map(x => x.id)).size, 1); assert.ok(c.log.every(x => /fun\.jpg/.test(x.image.url) && x.mentions)); assert.match(c.log.at(-1).caption, /Score: 99/);
+    // jawab aate hi loader foran hatta hai
+    c = make(); s = live(c, {}, {}, cmd, at); await sleep(900); const t0 = Date.now(); await s.reply('jaldi'); assert.ok(Date.now() - t0 < 300, `${Date.now() - t0}ms`); await s.end();
+    // purana frame naye design mein, do dafa lagane se kharab nahi hota
+    const old = '╭────────────────────◇\n│  ✿ ⚙️ SETTINGS ✿\n│  ✿━━━━━━━━━━━━━━━✿\n│  ✿ Prefix: .\n╰────────────────────○\n\n> 👑 𝗕𝗢𝗦𝗦 𝗠𝗗 𝗠𝗜𝗡𝗜 👑', neu = dress(old), body = x => x.split('\n\n>')[0];
+    assert.equal(body(neu), '╔══❰ ⚙️ 𝗦𝗘𝗧𝗧𝗜𝗡𝗚𝗦 ❱══⬣\n║ Prefix: .\n╚══════════════════⬣'); assert.equal(body(dress(neu)), body(neu)); assert.match(frame('salam'), /║ salam/); assert.equal(dress('saada'), 'saada');
 });
