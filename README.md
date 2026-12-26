@@ -36,11 +36,28 @@
 | `GITHUB_TOKEN` | `ghp_xxx` | ✅ |
 | `GITHUB_REPO` | `your-name/session` | ✅ |
 | `OWNER_NUMBER` | `923076411099` | ✅ |
+| `ADMIN_PASSWORD` | kam az kam 10 harf | dashboard ke liye |
+| `SESSION_SECRET` | kam az kam 32 harf ka random text | dashboard ke liye |
+| `ALLOWED_ORIGINS` | `https://meri-site.com` | optional |
 | `PREFIX` | `.` | optional |
 | `MODE` | `public` | optional |
 | `GEMINI_API_KEY` | for `.ai` | optional |
 
 4. **Get your session** from the pairing site → **https://boss-md-pairing.onrender.com**, or run it yourself: `npm install && npm start`, open the server URL, enter your number, and link with the pairing code.
+
+## BOSS CONTROL (admin dashboard)
+
+Pata: `https://<aap-ki-site>/admin`. Kitne log jure, kaun online hai, aaj kaun aya aur kaun gaya.
+
+- `ADMIN_PASSWORD` aur `SESSION_SECRET` dono set na hon to dashboard band rehta hai. Pairing aur bot chalte rehte hain. Dono sirf Render ke **Environment** tab mein likhein, code ya chat mein nahi. Password badalne se purane login khatam ho jate hain.
+- `GITHUB_REPO` **private** repo hona chahiye: us mein WhatsApp sessions aur users ke number hote hain.
+- History session repo ki `stats/users.json` aur `stats/events.json` (aakhri 1000) mein jati hai. 60 second mein aik dafa aur server band hote waqt save hoti hai. Server achanak crash ho to aakhri 60 second ki history ja sakti hai.
+- Purane users ki join tareekh "Maloom nahi" rehti hai. Hamare server ke restart ko kisi user ka ana jana nahi gina jata.
+- Ref link: `https://<aap-ki-site>/?ref=ali`.
+- Admin login zaroori: `/users`, `/active`, `/status`, `/check-session`, `/react`, `/auto-react`, `/auto-vote`, `/auto-react-vote`, `/channel-react*`. `/disconnect` aur `/force-reset` ab sirf POST hain, admin login aur CSRF token ke sath.
+- Khule raste: `/`, `/ping`, aur rate limit ke sath `/code`, `/force-code`, `/pair-status`.
+
+Test: `npm install && npm test` (GitHub aur WhatsApp naqli hote hain, asli account par kuch nahi jata).
 
 ## 🧩 Commands
 

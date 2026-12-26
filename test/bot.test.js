@@ -1,0 +1,130 @@
+// Asli index.js + main.js chalta hai; GitHub aur WhatsApp naqli hain.
+const test = require('node:test');
+const assert = require('node:assert');
+const { newDb, readDb, startBot, seed, sleep } = require('./helpers');
+const N = '923001234567';
+let port = 18100;
+
+test('login ke baghair har admin route 401, aur secrets kahin nahi', async t => {
+    const bot = await startBot(newDb(), ++port); t.after(bot.stop);
+    const gets = ['/users', '/active', '/status', `/status?number=${N}`, '/disconnect', '/disconnect?number=923076411099', '/force-reset', '/check-session', '/react?link=x', '/auto-react', '/auto-vote', '/auto-react-vote', '/channel-react', '/channel-react-all', '/channel-react-vote', '/USERS', '/users/', '/admin/api/session', '/admin/api/state', '/admin/api/kuch-bhi'];
+    for (const p of gets) assert.equal((await bot.get(p)).status, 401, p);
+    for (const p of ['/disconnect', '/force-reset', '/react', '/admin/api/logout', '/admin/api/users/x/disconnect']) assert.equal((await bot.get(p, { method: 'POST' })).status, 401, p);
+    const bad = await bot.get('/admin/api/state', { headers: { cookie: '__Host-boss_admin=a.99999999999999.b' } });
+    assert.equal(bad.status, 401);
+
+    await bot.login();
+    for (const f of [/HttpOnly/i, /Secure/i, /SameSite=Strict/i, /Path=\//]) assert.match(bot.setCookie, f);
+    assert.equal((await bot.api('/users')).status, 200);
+    // CSRF
+    assert.equal((await bot.api('/disconnect', { method: 'POST', headers: { 'x-csrf-token': 'x' } })).status, 403);
+    assert.equal((await bot.api('/disconnect', { method: 'POST', headers: { origin: 'https://evil.example' } })).status, 403);
+    // CORS
+    for (const p of ['/ping', '/admin/api/state', '/users']) assert.notEqual((await bot.get(p, { headers: { origin: 'https://evil.example' } })).headers.get('access-control-allow-origin'), 'https://evil.example');
+    assert.equal((await bot.get('/ping', { headers: { origin: 'https://evil.example' } })).headers.get('access-control-allow-origin'), null);
+    assert.equal((await bot.get('/ping', { headers: { origin: 'https://boss-md-pairing.onrender.com' } })).headers.get('access-control-allow-origin'), 'https://boss-md-pairing.onrender.com');
+    // logout ke baad wahi cookie na chale
+    const old = bot.cookie; assert.equal((await bot.api('/admin/api/logout', { method: 'POST' })).status, 200);
+    assert.equal((await bot.get('/users', { headers: { cookie: old } })).status, 401);
+});
+
+test('5 ghalat password par 15 minute lock, sahi password bhi nahi chalta', async t => {
+    const bot = await startBot(newDb(), ++port); t.after(bot.stop);
+    const go = (password, ip) => bot.get('/admin/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip }, body: JSON.stringify({ password }) });
+    const codes = []; for (let i = 0; i < 5; i++) codes.push((await go('ghalat', '39.1.1.1')).status);
+    assert.deepEqual(codes, [401, 401, 401, 401, 429]);
+    const r = await go('sirf-test-password', '39.1.1.1'); assert.equal(r.status, 429); assert.ok(+r.headers.get('retry-after') > 800);
+    // aage naqli IP lagane se lock nahi khulta, kyun ke sab se aakhri na-manzoor IP gina jata hai
+    assert.equal((await go('sirf-test-password', '8.8.8.8, 39.1.1.1, 172.68.1.1, 10.1.1.1')).status, 429);
+    assert.equal((await go('sirf-test-password', '39.2.2.2')).status, 200);
+});
+
+test('env na hon to dashboard band, pairing chalu', async t => {
+    const bot = await startBot(newDb(), ++port, { ADMIN_PASSWORD: '', SESSION_SECRET: '' }); t.after(bot.stop);
+    assert.equal((await bot.get('/admin')).status, 503); assert.equal((await bot.get('/users')).status, 401);
+    assert.equal((await bot.get('/admin/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"password":""}' })).status, 401);
+    assert.equal((await bot.get('/')).status, 200);
+    assert.equal((await (await bot.get(`/code?number=${N}`)).json()).code, 'ABCD1234');
+});
+
+test('poora safar: code, join, command, toot kar wapas, restart, logout', async t => {
+    const db = newDb(); let bot = await startBot(db, ++port); t.after(() => bot.stop());
+    await bot.login();
+    assert.deepEqual(await (await bot.get(`/code?number=%2B92 300-1234567&ref=ali`)).json(), { code: 'ABCD1234', status: 'new_pairing' });
+    assert.equal((await bot.state()).users.length, 0);
+    const ps = await (await bot.get(`/pair-status?number=${N}`)).text();
+    assert.ok(!/ABCD1234|pairCode/.test(ps));
+    assert.ok(!bot.log.includes('ABCD1234'), 'pairing code log mein nahi');
+    await bot.tell({ cmd: 'paired', number: N, name: 'Ali Raza' });
+    let s = await bot.until(x => x.users[0]?.status === 'online', 'join');
+    assert.deepEqual([s.users[0].name, s.users[0].ref, s.users[0].pairCount], ['Ali Raza', 'ali', 1]);
+    assert.deepEqual(s.events.map(e => e.type), ['joined']);
+    const join = s.users[0].firstJoin;
+
+    await bot.tell({ cmd: 'spy', number: N }); bot.sent.length = 0;
+    await bot.tell({ cmd: 'message', number: N, text: '.ping' });
+    for (let i = 0; i < 60 && !bot.sent.length; i++) await sleep(100);
+    assert.ok(bot.sent.length, 'bot ne .ping ka jawab diya');
+
+    await bot.tell({ cmd: 'close', number: N, code: 428 });
+    s = await bot.until(x => x.events.length === 3, 'reconnect');
+    assert.deepEqual(s.events.map(e => e.type), ['joined', 'disconnected', 'reconnected']);
+
+    await bot.stop();
+    assert.equal(readDb(db, 'stats/users.json')[N].firstJoin, join, 'band hote waqt save hua');
+    bot = await startBot(db, ++port); await bot.login();
+    s = await bot.until(x => x.users[0]?.status === 'online', 'restart ke baad');
+    assert.equal(s.users[0].firstJoin, join); assert.equal(s.events.length, 3, 'server restart history nahi bharta');
+
+    await bot.tell({ cmd: 'close', number: N, code: 401 });
+    s = await bot.until(x => x.users[0].status === 'logged_out', 'logout');
+    assert.equal(s.events.at(-1).type, 'logged_out');
+    assert.equal(readDb(db, `users/${N}/creds.json`), null);
+    // dobara pair: pehli tareekh wahi, ginti 2
+    await bot.get(`/code?number=${N}&ref=sara`); await bot.tell({ cmd: 'paired', number: N, name: 'Ali Raza' });
+    s = await bot.until(x => x.users[0].status === 'online', 'dobara pair');
+    assert.deepEqual([s.users[0].firstJoin, s.users[0].pairCount, s.users[0].ref], [join, 2, 'ali']);
+});
+
+test('force-code chalta hai aur us se join bhi ginta hai', async t => {
+    const bot = await startBot(newDb(), ++port); t.after(bot.stop); await bot.login();
+    const r = await (await bot.get(`/force-code?number=${N}&ref=x`)).json(); assert.equal(r.data.code, 'ABCD1234');
+    await bot.tell({ cmd: 'paired', number: N, name: 'F' });
+    const s = await bot.until(x => x.users[0]?.status === 'online', 'force join'); assert.equal(s.users[0].ref, 'x');
+});
+
+test('admin disconnect: session gaya, khud wapas nahi jurta', async t => {
+    const { files, nums } = seed(2), db = newDb(files), bot = await startBot(db, ++port); t.after(bot.stop); await bot.login();
+    let s = await bot.until(x => x.users.filter(u => u.status === 'online').length === 2, 'dono online');
+    assert.ok(s.users.every(u => u.firstJoin === null), 'purane users ki tareekh maloom nahi');
+    const u = s.users.find(x => x.number === nums[0]);
+    assert.equal((await bot.api(`/admin/api/users/${u.id}/disconnect`, { method: 'POST' })).status, 200);
+    await sleep(500); s = await bot.state();
+    const after = s.users.find(x => x.id === u.id);
+    assert.deepEqual([after.status, after.lastReason], ['logged_out', 'admin']);
+    assert.equal(readDb(db, `users/${nums[0]}/creds.json`), null); assert.deepEqual(readDb(db, 'sessions.json'), [nums[1]]);
+    assert.equal(s.users.find(x => x.number === nums[1]).status, 'online');
+    assert.equal((await bot.api('/admin/api/users/ghalat/disconnect', { method: 'POST' })).status, 404);
+});
+
+test('sirf code mangne wala purane users mein nahi ginta, restart par use code nahi jata', async t => {
+    const bot = await startBot(newDb({ 'sessions.json': JSON.stringify([N]), [`users/${N}/creds.json`]: JSON.stringify({ registered: false, me: { id: `${N}@s.whatsapp.net` } }) }), ++port);
+    t.after(bot.stop); await bot.login(); await bot.until(x => x.server.ready); await sleep(3500);
+    assert.equal((await bot.state()).users.length, 0); assert.ok(!bot.log.includes('Pairing code ready'));
+});
+
+test('rate limit aur ghalat number', async t => {
+    const bot = await startBot(newDb(), ++port); t.after(bot.stop);
+    for (const q of ['', '?number=123', '?number=../../x', '?number=1&number=2']) assert.equal((await bot.get(`/code${q}`)).status, 400, q);
+    const codes = []; for (let i = 0; i < 6; i++) codes.push((await bot.get(`/code?number=${N}`)).status);
+    assert.equal(codes[5], 429); assert.equal(codes[0], 200);
+});
+
+test('500 users', async t => {
+    const { files } = seed(500), bot = await startBot(newDb(files), ++port); t.after(bot.stop); await bot.login();
+    const s = await bot.until(x => x.users.filter(u => u.status === 'online').length === 500, '500 online', 120000);
+    assert.equal(new Set(s.users.map(u => u.id)).size, 500);
+    const again = (await bot.api(`/admin/api/state?v=${s.version}`)).body; assert.equal(again.users, undefined);
+    const text = JSON.stringify(s); assert.ok(!/creds|pairCode|registered/.test(text));
+    console.log(`500 users ka jawab: ${Math.round(text.length / 1024)} KB`);
+});

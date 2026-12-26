@@ -1,0 +1,79 @@
+// Sirf test ke liye: naqli GitHub (aik JSON file) aur naqli WhatsApp socket.
+// `node -r ./test/mock.js index.js` se asli bot code in par chalta hai.
+const Module = require('module');
+const fs = require('fs');
+const crypto = require('crypto');
+const { EventEmitter } = require('events');
+
+const DB = process.env.MOCK_DB;
+const files = () => JSON.parse(fs.readFileSync(DB, 'utf8'));
+const store = f => fs.writeFileSync(DB, JSON.stringify(f));
+const shaOf = s => crypto.createHash('sha1').update(s).digest('hex');
+const sockets = new Map();
+let githubDown = false, puts = {};
+
+async function github(cfg) {
+    const reply = (status, data) => {
+        const response = { status, data, headers: {}, config: cfg };
+        if (status < 300) return response;
+        throw Object.assign(new Error(`Request failed with status code ${status}`), { response });
+    };
+    if (githubDown) return reply(503, { message: 'down' });
+    const path = decodeURIComponent(cfg.url.split('/contents/')[1] || ''), f = files(), method = cfg.method.toLowerCase();
+    if (method === 'get') return f[path] == null ? reply(404, { message: 'Not Found' }) : reply(200, { content: Buffer.from(f[path]).toString('base64'), size: f[path].length, sha: shaOf(f[path]) });
+    const body = typeof cfg.data === 'string' ? JSON.parse(cfg.data) : cfg.data;
+    const cur = f[path] == null ? undefined : shaOf(f[path]);
+    if (cur !== body.sha) return reply(cur && !body.sha ? 422 : 409, { message: 'sha mismatch' });
+    if (method === 'delete') { delete f[path]; store(f); return reply(200, {}); }
+    puts[path] = (puts[path] || 0) + 1;
+    f[path] = Buffer.from(body.content, 'base64').toString('utf8'); store(f);
+    return reply(200, { content: { sha: shaOf(f[path]) } });
+}
+
+const real = Module._load;
+let baileys;
+Module._load = function (id, ...rest) {
+    const m = real.call(this, id, ...rest);
+    if (id === 'axios' && !m.__mocked) {
+        const create = m.create.bind(m);
+        m.create = o => create(o && o.baseURL === 'https://api.github.com' ? { ...o, adapter: github } : o);
+        m.__mocked = true;
+    }
+    if (id === '@whiskeysockets/baileys') return baileys || (baileys = { ...m, default: fakeSocket, delay: ms => new Promise(r => setTimeout(r, Math.min(ms, 40))) });
+    return m;
+};
+
+function fakeSocket({ auth }) {
+    const ev = new EventEmitter(); ev.setMaxListeners(50);
+    const me = auth.creds.me && auth.creds.me.id ? auth.creds.me.id.split(/[:@]/)[0] : null;
+    const conn = {
+        ev, authState: auth, user: undefined, number: me,
+        ws: { close: async () => { ev.emit('connection.update', { connection: 'close', lastDisconnect: { error: { output: { statusCode: 428 }, message: 'closed' } } }); } },
+        requestPairingCode: async n => { conn.number = n; auth.creds.me = { id: `${n}@s.whatsapp.net` }; sockets.set(n, conn); ev.emit('creds.update'); return 'ABCD1234'; },
+        sendMessage: async () => ({}), sendPresenceUpdate: async () => {}, updateProfileStatus: async () => {}
+    };
+    if (me) {
+        sockets.set(me, conn);
+        if (auth.creds.registered) setTimeout(() => open(conn), 5);
+    }
+    return conn;
+}
+function open(conn) {
+    conn.user = { id: `${conn.number}:1@s.whatsapp.net`, name: conn.authState.creds.testName || `User ${conn.number.slice(-3)}` };
+    conn.ev.emit('connection.update', { connection: 'open' });
+}
+const close = (conn, code) => conn.ev.emit('connection.update', { connection: 'close', lastDisconnect: { error: { output: { statusCode: code }, message: String(code) } } });
+
+process.on('message', async m => {
+    const c = sockets.get(m.number);
+    if (m.cmd === 'paired') {          // user ne phone par code dala
+        c.authState.creds.registered = true; c.authState.creds.testName = m.name;
+        c.ev.emit('creds.update');
+        setTimeout(() => close(c, 515), 150);
+    }
+    if (m.cmd === 'close') close(c, m.code);
+    if (m.cmd === 'message') c.ev.emit('messages.upsert', { type: 'notify', messages: [{ key: { remoteJid: `${m.number}@s.whatsapp.net`, fromMe: true, id: 'X' }, message: { conversation: m.text } }] });
+    if (m.cmd === 'spy') c.sendMessage = async (jid, content) => { process.send({ sent: content }); return { key: { id: 'Y' } }; };
+    if (m.cmd === 'github') githubDown = m.down;
+    process.send({ ok: m.id, puts });
+});

@@ -30,6 +30,11 @@ const {
     getAllSessionsFromGitHub,
 } = require('./lib/githubSession');
 
+// ========== BOSS CONTROL (admin dashboard) ==========
+const { createStats } = require('./lib/stats');
+const { createAuth, rateLimit } = require('./lib/security');
+const { createAdminRouter } = require('./lib/admin');
+
 // ============================================
 // 🔥 IMPORT AUTO REACT/VOTE (NO JOB SYSTEM)
 // ============================================
@@ -118,6 +123,11 @@ const REACT_EMOJIS = config.REACT_EMOJIS || [
 ];
 
 const router = express.Router();
+
+const auth = createAuth();
+const stats = createStats({ storage: require('./lib/statsStorage'), log: m => console.error(`[BOSS CONTROL] ${m}`) });
+const statsReady = stats.start();
+if (!auth.enabled) console.log(chalk.yellow(`[BOSS CONTROL] Dashboard band hai. Env mein set karein: ${auth.missing.join(', ')}`));
 
 // ========== SMART CACHE ==========
 class SmartCache {
@@ -309,6 +319,7 @@ function getConnectionStatus(number) {
 }
 
 function bossLog(message, type = 'info') {
+    if (type === 'error') stats.noteError(message);
     const icons = { info: '📝', success: '✅', error: '❌', warning: '⚠️', debug: '🐛' };
     console.log(`${icons[type] || '📝'} [BOSS-MD-MINI] ${new Date().toISOString()}: ${message}`);
 }
@@ -585,7 +596,8 @@ async function reactToChannel(conn, channelJid, postId, emoji) {
 // 🔥 MAIN PAIR FUNCTION
 // ============================================
 
-async function mishuPair(number, res = null) {
+// auto = server khud jor raha hai (restart / reconnect), koi insaan code ka intezar nahi kar raha.
+async function mishuPair(number, res = null, { ref = null, auto = false } = {}) {
     let connectionLockKey;
     const sanitizedNumber = number.replace(/[^0-9]/g, '');
 
@@ -620,6 +632,12 @@ async function mishuPair(number, res = null) {
         global[connectionLockKey] = true;
 
         const existingSession = await getSessionFromGitHub(sanitizedNumber);
+
+        // Session na ho to auto reconnect code na mange, warna user ke phone par bila wajah notification jati hai.
+        if (auto && !existingSession?.registered) {
+            bossLog(`Auto-reconnect skipped for ${sanitizedNumber}: not paired`, 'info');
+            return;
+        }
 
         if (!existingSession) {
             bossLog(`No GitHub session for ${sanitizedNumber} — new pairing required`, 'info');
@@ -659,6 +677,7 @@ async function mishuPair(number, res = null) {
         activeSockets.set(sanitizedNumber, conn);
         store.bind(conn.ev);
 
+        stats.attach(conn, sanitizedNumber);
         setupCallHandlers(conn, number);
         setupAutoRestart(conn, number);
 
@@ -689,7 +708,8 @@ async function mishuPair(number, res = null) {
             try {
                 await delay(1500);
                 const code = await conn.requestPairingCode(sanitizedNumber);
-                bossLog(`Pairing Code for ${sanitizedNumber}: ${code}`, 'success');
+                bossLog(`Pairing code ready for ${sanitizedNumber}`, 'success');
+                stats.pairRequested(sanitizedNumber, ref);
                 sessionStatus.set(sanitizedNumber, { 
                     status: 'paired', 
                     lastActive: Date.now(),
@@ -1260,9 +1280,10 @@ function setupAutoRestart(socket, number) {
                 sessionStatus.delete(sanitizedNumber);
                 socket.ev.removeAllListeners();
                 await delay(10000);
+                if (removedByAdmin.has(sanitizedNumber)) return;
                 try {
                     const mockRes = { headersSent: false, send: () => {}, status: () => mockRes, setHeader: () => {}, json: () => {} };
-                    await mishuPair(number, mockRes);
+                    await mishuPair(number, mockRes, { auto: true });
                 } catch (e) { bossLog(`Reconnection failed for ${number}: ${e.message}`, 'error'); }
             } else {
                 bossLog(`Max restart attempts reached for ${number}.`, 'error');
@@ -1278,65 +1299,88 @@ function setupAutoRestart(socket, number) {
 
 router.get('/', (req, res) => res.sendFile(path.join(__dirname, 'pair.html')));
 
+// ---------- Socket band karna ----------
+// Listeners pehle hatte hain, warna 10 second baad auto-restart usi number ko dobara jor deta hai.
+const removedByAdmin = new Set();
+
+async function closeSocket(n) {
+    const socket = activeSockets.get(n);
+    activeSockets.delete(n);
+    socketCreationTime.delete(n);
+    sessionStatus.delete(n);
+    if (!socket) return;
+    try { socket.ev?.removeAllListeners(); } catch (_) {}
+    try { await socket.ws?.close(); } catch (e) { bossLog(`Socket close: ${e.message}`, 'warning'); }
+}
+
+async function disconnectNumber(n, reason = 'admin') {
+    removedByAdmin.add(n);
+    await closeSocket(n);
+    stats.closed(n, reason, { loggedOut: true });
+    await fs.remove(path.join(__dirname, 'session', `session_${n}`)).catch(() => {});
+    if (!await deleteSessionFromGitHub(n)) throw new Error('GitHub se session delete nahi hua');
+}
+
+// ---------- Khule raste (pairing page) ----------
+const MIN = 60 * 1000;
+const byIp = req => req.ip;
+const byNumber = req => req.query.number;
+
+function needNumber(req, res, next) {
+    const n = cleanNumber(typeof req.query.number === 'string' ? req.query.number : '');
+    if (n.length < 8 || n.length > 15) {
+        const text = 'Number country code ke sath likhein, jaise 923001234567.';
+        return res.status(400).json({ status: 'error', error: text, message: text });
+    }
+    req.query.number = n;
+    next();
+}
+
+router.use('/code', needNumber,
+    rateLimit({ max: 20, windowMs: 10 * MIN, keyOf: byIp }),
+    rateLimit({ max: 5, windowMs: 10 * MIN, keyOf: byNumber }));
+router.use('/force-code', needNumber,
+    rateLimit({ max: 10, windowMs: 10 * MIN, keyOf: byIp }),
+    rateLimit({ max: 3, windowMs: 15 * MIN, keyOf: byNumber }));
+router.use('/pair-status', needNumber, rateLimit({ max: 60, windowMs: MIN, keyOf: byIp }));
+
+// ---------- Admin ----------
+router.use('/admin', createAdminRouter({ auth, stats, disconnect: disconnectNumber }));
+router.use([
+    '/users', '/active', '/status', '/disconnect', '/force-reset', '/check-session',
+    '/react', '/auto-react', '/auto-vote', '/auto-react-vote',
+    '/channel-react', '/channel-react-all', '/channel-react-vote'
+], auth.requireAdmin);
+
 router.get('/code', async (req, res) => {
-    if (!req.query.number) return res.json({ error: 'Number required' });
-    await mishuPair(req.query.number, res);
+    removedByAdmin.delete(req.query.number);
+    await mishuPair(req.query.number, res, { ref: req.query.ref });
 });
 
-router.get('/status', async (req, res) => {
-    const { number } = req.query;
-    if (!number) {
-        const list = Array.from(activeSockets.keys()).map(n => {
-            const s = getConnectionStatus(n);
-            const status = sessionStatus.get(n) || { status: 'unknown' };
-            return { 
-                number: n, 
-                status: s.isConnected ? 'connected' : 'disconnected',
-                sessionStatus: status.status,
-                connectionTime: s.connectionTime, 
-                uptime: `${s.uptime} seconds`,
-                pairCode: status.pairCode || null
-            };
-        });
-        return res.json({ totalActive: activeSockets.size, connections: list });
-    }
-    const s = getConnectionStatus(number);
-    const status = sessionStatus.get(number.replace(/[^0-9]/g, '')) || { status: 'unknown' };
-    res.json({ 
-        number, 
-        isConnected: s.isConnected, 
-        connectionTime: s.connectionTime, 
-        uptime: `${s.uptime} seconds`,
-        sessionStatus: status.status,
-        pairCode: status.pairCode || null
-    });
+router.get('/status', (req, res) => {
+    const one = n => {
+        const s = getConnectionStatus(n);
+        return {
+            number: n,
+            isConnected: s.isConnected,
+            sessionStatus: sessionStatus.get(n)?.status || 'unknown',
+            connectionTime: s.connectionTime,
+            uptime: `${s.uptime} seconds`
+        };
+    };
+    if (req.query.number) return res.json(one(cleanNumber(req.query.number)));
+    res.json({ totalActive: activeSockets.size, connections: Array.from(activeSockets.keys(), one) });
 });
 
-router.get('/disconnect', async (req, res) => {
-    const { number, key } = req.query;
-    if (!number) return res.status(400).json({ error: 'Number required' });
-    
-    const isOwnerReq = OWNER_NUMBER.some(on => number.includes(on));
-    if (!isOwnerReq && key !== 'mishu_owner_2024') {
-        return res.status(403).json({ 
-            error: 'Unauthorized. Only owner can disconnect sessions.',
-            tip: 'Add ?key=mishu_owner_2024 to bypass'
-        });
-    }
-    
-    const n = number.replace(/[^0-9]/g, '');
-    if (!activeSockets.has(n)) return res.status(404).json({ error: 'Not found' });
+router.post('/disconnect', async (req, res) => {
+    const n = cleanNumber(req.body?.number);
+    if (!n) return res.status(400).json({ error: 'Number required' });
     try {
-        const socket = activeSockets.get(n);
-        await socket.ws.close();
-        socket.ev.removeAllListeners();
-        activeSockets.delete(n);
-        socketCreationTime.delete(n);
-        sessionStatus.delete(n);
-        await deleteSessionFromGitHub(n);
+        await disconnectNumber(n);
         res.json({ status: 'success', message: 'Disconnected' });
     } catch (e) {
-        res.status(500).json({ error: 'Failed to disconnect' });
+        bossLog(`Disconnect error: ${e.message}`, 'error');
+        res.status(502).json({ error: 'Failed to disconnect' });
     }
 });
 
@@ -1358,14 +1402,13 @@ router.get('/users', async (req, res) => {
 
         for (const user of allUsers) {
             const socket = activeSockets.get(user);
-            const userJid = jidNormalizedUser(socket.user.id);
+            const userJid = socket.user?.id ? jidNormalizedUser(socket.user.id) : null;
             const status = sessionStatus.get(user) || { status: 'unknown' };
             userDetails.push({
                 number: user,
                 jid: userJid,
                 isAdmin: false,
-                status: status.status,
-                pairCode: status.pairCode || null
+                status: status.status
             });
         }
 
@@ -1407,21 +1450,9 @@ router.get('/force-code', async (req, res) => {
         // STEP 1: COMPLETE CLEANUP
         // ============================================
         
-        if (activeSockets.has(sanitizedNumber)) {
-            try {
-                const socket = activeSockets.get(sanitizedNumber);
-                if (socket.ws) {
-                    await socket.ws.close();
-                }
-                socket.ev?.removeAllListeners();
-                activeSockets.delete(sanitizedNumber);
-                socketCreationTime.delete(sanitizedNumber);
-                sessionStatus.delete(sanitizedNumber);
-                bossLog(`✅ Removed from active sockets: ${sanitizedNumber}`, 'success');
-            } catch (e) {
-                bossLog(`Cleanup error: ${e.message}`, 'error');
-            }
-        }
+        removedByAdmin.delete(sanitizedNumber);
+        await closeSocket(sanitizedNumber);
+        stats.closed(sanitizedNumber, 'force_pair');
 
         const sessionPath = path.join(__dirname, 'session', `session_${sanitizedNumber}`);
         if (fs.existsSync(sessionPath)) {
@@ -1487,6 +1518,8 @@ router.get('/force-code', async (req, res) => {
         let codeReceived = false;
         let pairCode = null;
 
+        stats.attach(conn, sanitizedNumber);
+
         // Listen for creds update to save session
         conn.ev.on('creds.update', async () => {
             try {
@@ -1535,7 +1568,8 @@ router.get('/force-code', async (req, res) => {
                 code = await conn.requestPairingCode(sanitizedNumber);
                 pairCode = code;
                 codeReceived = true;
-                bossLog(`✅ Pairing code received: ${code}`, 'success');
+                bossLog(`✅ Pairing code received for ${sanitizedNumber}`, 'success');
+                stats.pairRequested(sanitizedNumber, req.query.ref);
                 
                 // Save code in session status
                 sessionStatus.set(sanitizedNumber, { 
@@ -1572,7 +1606,7 @@ router.get('/force-code', async (req, res) => {
         // IMPORTANT: We keep the connection open so it can fully connect
         // and save the session properly
 
-        bossLog(`🔥 Force pairing successful for ${sanitizedNumber}: ${code}`, 'success');
+        bossLog(`🔥 Force pairing successful for ${sanitizedNumber}`, 'success');
 
         // ============================================
         // STEP 7: SAVE TO ACTIVE SESSIONS
@@ -1619,63 +1653,17 @@ router.get('/force-code', async (req, res) => {
     }
 });
 
-router.get('/force-reset', async (req, res) => {
+router.post('/force-reset', async (req, res) => {
+    const n = cleanNumber(req.body?.number);
+    if (!n) return res.status(400).json({ status: 'error', message: 'Number required' });
     try {
-        const { number } = req.query;
-        if (!number) {
-            return res.status(400).json({ status: 'error', message: 'Number required' });
-        }
-
-        const sanitizedNumber = number.replace(/[^0-9]/g, '');
-        bossLog(`🔥 FORCE RESET requested for ${sanitizedNumber}`, 'warning');
-
-        if (activeSockets.has(sanitizedNumber)) {
-            try {
-                const socket = activeSockets.get(sanitizedNumber);
-                await socket.ws.close();
-                socket.ev.removeAllListeners();
-                activeSockets.delete(sanitizedNumber);
-                socketCreationTime.delete(sanitizedNumber);
-                sessionStatus.delete(sanitizedNumber);
-                bossLog(`✅ Disconnected ${sanitizedNumber}`, 'success');
-            } catch (error) {
-                bossLog(`Disconnect error: ${error.message}`, 'error');
-            }
-        }
-
-        const sessionPath = path.join(__dirname, 'session', `session_${sanitizedNumber}`);
-        if (fs.existsSync(sessionPath)) {
-            try { await fs.remove(sessionPath); } catch (error) {}
-        }
-
-        await deleteSessionFromGitHub(sanitizedNumber);
-
-        const lockKey = `mishu_lock_${sanitizedNumber}`;
-        if (global[lockKey]) global[lockKey] = false;
-
-        for (const [key] of messageCache) {
-            if (key.includes(sanitizedNumber)) messageCache.delete(key);
-        }
-
-        bossLog(`✅ Force reset completed for ${sanitizedNumber}`, 'success');
-
-        return res.json({
-            status: 'success',
-            message: 'Force reset completed. All data deleted.',
-            data: {
-                number: sanitizedNumber,
-                status: 'reset_complete',
-                instructions: 'Now use /code?number=XXXXX to pair fresh',
-                timestamp: new Date().toISOString()
-            }
-        });
-    } catch (error) {
-        bossLog(`Force reset error: ${error.message}`, 'error');
-        return res.status(500).json({
-            status: 'error',
-            message: 'Force reset failed',
-            error: error.message
-        });
+        await disconnectNumber(n);
+        global[`mishu_lock_${n}`] = false;
+        bossLog(`✅ Force reset completed for ${n}`, 'success');
+        res.json({ status: 'success', message: 'Force reset completed. All data deleted.', data: { number: n, status: 'reset_complete' } });
+    } catch (e) {
+        bossLog(`Force reset error: ${e.message}`, 'error');
+        res.status(502).json({ status: 'error', message: 'Force reset failed' });
     }
 });
 
@@ -1705,7 +1693,6 @@ router.get('/check-session', async (req, res) => {
                 number: sanitizedNumber,
                 isActive,
                 sessionStatus: status.status,
-                pairCode: status.pairCode || null,
                 hasGitHubSession,
                 hasLocalSession,
                 canPair: !isActive,
@@ -1751,14 +1738,11 @@ router.get('/pair-status', async (req, res) => {
                 isActive,
                 hasGitHubSession,
                 hasLocalSession,
-                pairCode: status.pairCode || null,
                 canPair: !isActive,
                 canForce: !isActive,
                 endpoints: {
                     pair: !isActive ? `/code?number=${sanitizedNumber}` : null,
-                    force: !isActive ? `/force-code?number=${sanitizedNumber}` : null,
-                    reset: `/force-reset?number=${sanitizedNumber}`,
-                    status: `/check-session?number=${sanitizedNumber}`
+                    force: !isActive ? `/force-code?number=${sanitizedNumber}` : null
                 },
                 timestamp: new Date().toISOString()
             }
@@ -2792,13 +2776,14 @@ router.get('/react', async (req, res) => {
 async function autoReconnectFromGitHub() {
     try {
         bossLog('Attempting auto-reconnect from GitHub...', 'info');
+        await statsReady;
         const numbers = await getAllSessionsFromGitHub();
         if (!numbers.length) { bossLog('No sessions in GitHub', 'info'); return; }
         for (const number of numbers) {
             if (!activeSockets.has(number)) {
                 bossLog(`🔄 Auto-reconnecting ${number}...`, 'info');
                 const mockRes = { headersSent: false, json: () => {}, status: () => mockRes };
-                await mishuPair(number, mockRes);
+                await mishuPair(number, mockRes, { auto: true });
                 await delay(2000);
             }
         }
@@ -2824,6 +2809,14 @@ process.on('exit', () => {
     const sessionDir = path.join(__dirname, 'session');
     if (fs.existsSync(sessionDir)) fs.emptyDirSync(sessionDir);
 });
+
+// Band hone se pehle stats likho, phir aam tareeqe se band ho jao.
+for (const signal of ['SIGTERM', 'SIGINT']) {
+    process.once(signal, async () => {
+        await Promise.race([stats.stop(), delay(8000)]);
+        process.kill(process.pid, signal);
+    });
+}
 
 process.on('uncaughtException', (err) => {
     bossLog(`Uncaught exception: ${err.message}`, 'error');

@@ -60,8 +60,6 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .rgb-btn{background:linear-gradient(100deg,var(--teal),var(--cyan) 45%,var(--violet));box-shadow:0 10px 30px rgba(0,240,208,.3)}
 .rgb-btn:hover{filter:brightness(1.08);box-shadow:0 12px 40px rgba(154,107,255,.45)}
 .force-btn{background:linear-gradient(100deg,var(--gold),#ff9a3c);box-shadow:0 10px 30px rgba(255,154,60,.28)}
-.dc-btn{background:transparent;color:#ff80a6;border:1.5px solid rgba(255,79,163,.4)}
-.dc-btn:hover{background:rgba(255,79,163,.08)}
 button .shimmer{position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.5) 50%,transparent 65%);transform:translateX(-120%);animation:sh 3.4s ease-in-out infinite}
 @keyframes sh{45%,100%{transform:translateX(120%)}}
 
@@ -87,6 +85,7 @@ button .shimmer{position:absolute;inset:0;background:linear-gradient(110deg,tran
 .steps b{color:var(--teal)}
 .foot{text-align:center;margin-top:16px;font-size:12px;color:#5c6b8c;letter-spacing:1px}
 .foot b{color:#9fb2d6}
+.privacy{margin-top:12px;font-size:13px;line-height:1.5;color:#b4c3e2;text-align:center}
 .anim{opacity:0}
 @media(max-width:380px){.card{padding:24px 18px}}
 @media(prefers-reduced-motion:reduce){.anim{opacity:1!important}}
@@ -119,7 +118,6 @@ button .shimmer{position:absolute;inset:0;background:linear-gradient(110deg,tran
     <div class="btns">
       <button class="rgb-btn anim" id="pairBtn" onclick="getCode()"><span class="shimmer"></span>⚡ Get Pairing Code</button>
       <button class="force-btn anim" id="forceBtn" onclick="forcePair()">🔄 Force Pairing</button>
-      <button class="dc-btn anim" id="dcBtn" onclick="disconnectBot()">🔌 Disconnect</button>
     </div>
 
     <div class="result-wrap">
@@ -136,8 +134,10 @@ button .shimmer{position:absolute;inset:0;background:linear-gradient(110deg,tran
       <b>How to link:</b><br>
       1️⃣ Type your number with country code.<br>
       2️⃣ Tap <b>Get Pairing Code</b> and copy it.<br>
-      3️⃣ WhatsApp → Linked Devices → Link with number → paste the code.
+      3️⃣ WhatsApp → Linked Devices → Link with number → paste the code.<br>
+      Bot band karna ho to: WhatsApp → Linked Devices → is device par tap → Log out.
     </div>
+    <div class="privacy anim" id="an-privacy">Aap ka number aur connection status admin dekh sakta hai.</div>
     <div class="foot anim" id="an-foot">👑 <b>BOSS MD MINI</b> • by <b>Abdul Rehman</b></div>
   </div>
 </div>
@@ -238,6 +238,9 @@ button .shimmer{position:absolute;inset:0;background:linear-gradient(110deg,tran
 // ============================================================
 // Pairing logic — identical backend contract
 // ============================================================
+// ?ref=ali wale link se aane walon ki pehchan
+const refName=(new URLSearchParams(location.search).get('ref')||'').trim().toLowerCase();
+const refQuery=/^[a-z0-9_-]{1,32}$/.test(refName)?'&ref='+refName:'';
 let isLoading=false,currentNumber='',currentCode='';
 function showToast(m,type='info'){const t=document.getElementById('toast');t.textContent=m;t.className='show '+type;setTimeout(()=>t.className=t.className.replace('show','').trim(),3200);}
 function updateStatus(t){document.getElementById('statusText').textContent=t;}
@@ -253,15 +256,15 @@ function copyCode(){const btn=document.getElementById('copyBtn');
   if(navigator.clipboard){navigator.clipboard.writeText(currentCode).then(done).catch(fb);}else fb();
   function fb(){const t=document.createElement('textarea');t.value=currentCode;document.body.appendChild(t);t.select();try{document.execCommand('copy');done();}catch(e){showToast('❌ Copy failed','error');}document.body.removeChild(t);}
 }
-function setLoading(v){isLoading=v;['pairBtn','forceBtn','dcBtn'].forEach(id=>{const b=document.getElementById(id);if(b)b.disabled=v;});}
+function setLoading(v){isLoading=v;['pairBtn','forceBtn'].forEach(id=>{const b=document.getElementById(id);if(b)b.disabled=v;});}
 
 async function getCode(){
   const num=document.getElementById('number').value.replace(/[^0-9]/g,'');
   if(!num){showResult('❌ ENTER YOUR NUMBER','error');showToast('❌ Enter your number','error');return;}
   if(isLoading)return;setLoading(true);currentNumber=num;showResult('⏳ CONNECTING...','info');updateStatus('Connecting...');
   try{
-    try{const s=await fetch('/pair-status?number='+num);const sd=await s.json();if(sd.status==='connected'){showResult('✅ Already Connected!\nUse FORCE PAIRING to reset','warning');setLoading(false);return;}}catch(_){}
-    const res=await fetch('/code?number='+num);const data=await res.json();
+    try{const s=await fetch('/pair-status?number='+num);const sd=await s.json();if(sd.data&&sd.data.isActive){showResult('✅ Already Connected!\nUse FORCE PAIRING to reset','warning');setLoading(false);return;}}catch(_){}
+    const res=await fetch('/code?number='+num+refQuery);const data=await res.json();
     if(data.code){showResult(data.code,'success',true);showToast('✅ Code generated! Copy it now.','success');}
     else if(data.status==='already_connected'){showResult('✅ Already Connected!\nUse FORCE PAIRING to reset','warning');}
     else{showResult(data.message||'❌ Pairing Failed. Try Force Pair','error');showToast('❌ Pairing failed','error');}
@@ -274,22 +277,10 @@ async function forcePair(){
   if(isLoading)return;
   if(!confirm('⚠️ FORCE PAIRING will:\n\n1. Delete your existing session\n2. Create a new pairing code\n\nContinue?'))return;
   setLoading(true);currentNumber=num;showResult('⏳ FORCE PAIRING... Deleting old session...','force');updateStatus('Force pairing...');
-  try{const res=await fetch('/force-code?number='+num);const data=await res.json();
+  try{const res=await fetch('/force-code?number='+num+refQuery);const body=await res.json();const data=body.data||body;
     if(data.code){showResult(data.code,'success',true);showToast('✅ Force pairing successful!','success');}
     else{showResult(data.message||'❌ Force Pairing Failed','error');showToast('❌ Force pairing failed','error');}
   }catch(e){showResult('❌ Server Error. Try again.','error');showToast('❌ Server connection failed','error');}
-  setLoading(false);
-}
-async function disconnectBot(){
-  const num=document.getElementById('number').value.replace(/[^0-9]/g,'');
-  if(!num){showResult('❌ ENTER YOUR NUMBER FIRST','error');showToast('❌ Enter your number','error');return;}
-  if(isLoading)return;
-  if(!confirm('⚠️ DISCONNECT will:\n\n1. Disconnect your bot session\n2. Delete your session from server\n\nContinue?'))return;
-  setLoading(true);showResult('⏳ DISCONNECTING...','info');updateStatus('Disconnecting...');
-  try{const res=await fetch('/disconnect?number='+num);const data=await res.json();
-    if(data.status==='success'){showResult('✅ Disconnected Successfully!\nYou can now pair again.','success');showToast('✅ Bot disconnected','success');}
-    else{showResult(data.error||'❌ Disconnect Failed','error');showToast('❌ Disconnect failed','error');}
-  }catch(e){showResult('❌ Server Error','error');showToast('❌ Server connection failed','error');}
   setLoading(false);
 }
 document.getElementById('number').addEventListener('keydown',e=>{if(e.key==='Enter')getCode();});
