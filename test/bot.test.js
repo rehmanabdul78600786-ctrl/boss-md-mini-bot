@@ -305,3 +305,23 @@ test('group: disappearing messages wala message parha jata hai, group ki chabiya
     const d = await open('d'); assert.equal(await unpack(path.join(root, 'd'), { registrationId: -1 }, saved), 0, 'doosri pairing ki chabi nahi lagti');
     assert.equal(await unpack(path.join(root, 'd'), b.creds, saved), 1, 'sirf doosre ki chabi, bot ki apni nahi'); assert.equal(await read(d.repo, next), '.ping');
 });
+
+test('BOSS ke apne plugins: cards, duel, raid, wrapped, seal; @tag aur reply sahi shakhs tak', async t => {
+    const { files, nums: [n] } = seed(1), bot = await startBot(newDb(files), ++port); t.after(bot.stop); await bot.login();
+    await bot.until(x => x.users[0]?.status === 'online'); await bot.tell({ cmd: 'spy', number: n });
+    const group = '1203631111@g.us', A = '923001110001@s.whatsapp.net', B = '923001110002@s.whatsapp.net';
+    const send = async (text, o = {}) => { bot.sent.length = 0; await bot.tell({ cmd: 'message', number: n, text, group, from: A, name: 'Ali', ...o }); await bot.still(); return bot.screen(); };
+    const png = s => { const b = Buffer.from(s.image.data || s.image); return b.subarray(1, 4).toString() === 'PNG' && b.length > 50000; };
+    let r = await send('.bosscard'); assert.equal(r.length, 1); assert.ok(png(r[0])); assert.deepEqual(r[0].mentions, [A]);
+    r = await send('.wanted', { mentions: [B] }); assert.ok(png(r[0])); assert.deepEqual(r[0].mentions, [B]);
+    r = await send('.wanted', { quoted: 'salam', quotedFrom: B }); assert.deepEqual(r[0].mentions, [B], 'reply se bhi');
+    assert.deepEqual((await send('.iq', { mentions: [B] }))[0].mentions, [B], 'purani commands ko bhi tag milta hai');
+    r = await send('.duel', { mentions: [B] }); assert.equal(r.length, 1, 'aik hi message'); assert.match(r[0].caption, /𝗪𝗜𝗡𝗡𝗘𝗥[\s\S]*923001110/);
+    assert.match((await send('.duel'))[0].text, /Tag a friend/); assert.match((await send('.hit'))[0].text, /No villain/);
+    bot.sent.length = 0; await bot.tell({ cmd: 'message', number: n, text: '.raid', group, from: A }); await sleep(300);
+    for (let i = 0; i < 30 && !/𝗩𝗜𝗟𝗟𝗔𝗜𝗡 𝗗𝗢𝗪𝗡/.test(bot.screen()[0].caption); i++) { await bot.tell({ cmd: 'message', number: n, text: '.hit', group, from: `92300111${1000 + i}@s.whatsapp.net` }); await sleep(120); }
+    r = bot.screen(); assert.equal(r.length, 1); assert.match(r[0].caption, /🥇 @92300111/); assert.equal(r[0].caption.match(/(\d+) damage/g).length, 5);
+    r = await send('.wrapped'); assert.ok(png(r[0])); assert.match(r[0].caption, /Top talker: @923001110001/);
+    r = await send('.seal 7860 | meet me at 9'); const code = r[1].text; assert.match(code, /^BOSS:[\w-]+$/); assert.ok(!code.includes('meet'));
+    assert.match((await send('.unseal 7860', { quoted: code, quotedFrom: A }))[0].text, /meet me at 9/); assert.match((await send('.unseal 1111', { quoted: code, quotedFrom: A }))[0].text, /Wrong password/);
+});

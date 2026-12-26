@@ -118,6 +118,8 @@ Pics badalni hon: "Connected" message `assets/connect.jpg`, menu `assets/menu-pi
 
 Session repo mein har user ki do files hoti hain: `creds.json` (login) aur `keys.json` (group ke messages kholne ki chabiyan). Repo private rakhein.
 
+BOSS ke apne plugins (`plugins/boss-originals.js`, kisi API ke baghair): `.bosscard` `.wanted` `.duel` `.raid` `.heist` `.wrapped` `.seal`. Cards ke fonts `assets/fonts/` mein hain (Anton, Playfair Display, Rye, Noto Sans Arabic; SIL Open Font License).
+
 Baqi sab [`config.js`](config.js) mein. Test: `npm test` (GitHub aur WhatsApp naqli hote hain).
 
 </details>

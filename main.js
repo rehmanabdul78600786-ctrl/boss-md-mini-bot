@@ -893,6 +893,8 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
                 }
 
                 const quoted = isReply ? {
+                    message: quotedMessage,
+                    participant: Object.values(mek.message).find(v => v?.contextInfo?.quotedMessage)?.contextInfo.participant,
                     msg: quotedMessage,
                     type: repliedType,
                     data: repliedData,

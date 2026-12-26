@@ -74,7 +74,7 @@ process.on('message', async m => {
         setTimeout(() => close(c, 515), 150);
     }
     if (m.cmd === 'close') close(c, m.code);
-    if (m.cmd === 'message') c.ev.emit('messages.upsert', { type: 'notify', messages: [{ key: { remoteJid: m.group || `${m.number}@s.whatsapp.net`, participant: m.group && `${m.number}@s.whatsapp.net`, fromMe: true, id: m.mid || 'M' + Math.random().toString(36).slice(2) }, messageTimestamp: m.at || Math.floor(Date.now() / 1000), message: m.wrap ? { ephemeralMessage: { message: { extendedTextMessage: { text: m.text } } } } : { conversation: m.text } }] });
+    if (m.cmd === 'message') c.ev.emit('messages.upsert', { type: 'notify', messages: [{ key: { remoteJid: m.group || `${m.number}@s.whatsapp.net`, participant: m.group && (m.from || `${m.number}@s.whatsapp.net`), fromMe: !m.from, id: m.mid || 'M' + Math.random().toString(36).slice(2) }, pushName: m.name, messageTimestamp: m.at || Math.floor(Date.now() / 1000), message: m.wrap ? { ephemeralMessage: { message: { extendedTextMessage: { text: m.text } } } } : m.mentions || m.quoted ? { extendedTextMessage: { text: m.text, contextInfo: { mentionedJid: m.mentions, quotedMessage: m.quoted && { conversation: m.quoted }, participant: m.quotedFrom } } } : { conversation: m.text } }] });
     if (m.cmd === 'spy') c.spy = true; // brandGuard ke baad jo bahar jata hai wahi dekhte hain
     if (m.cmd === 'github') { githubDown = m.down; slowGithub = m.slow || 0; }
     process.send({ ok: m.id, puts });
