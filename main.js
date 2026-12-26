@@ -34,6 +34,16 @@ const {
 const { createStats } = require('./lib/stats');
 const { createAuth, rateLimit } = require('./lib/security');
 const { createAdminRouter } = require('./lib/admin');
+const { toWhatsApp } = require('./lib/phone');
+const { createSessionSaver } = require('./lib/sessionSaver');
+
+const sessionDir = n => path.join(__dirname, 'session', `session_${n}`);
+const readLocalCreds = async n => JSON.parse(await fs.readFile(path.join(sessionDir(n), 'creds.json'), 'utf8'));
+const sessionSaver = createSessionSaver({
+    readCreds: n => readLocalCreds(n),
+    save: (n, creds) => saveSessionToGitHub(n, creds),
+    log: m => bossLog(m, 'error')
+});
 
 // ============================================
 // 🔥 IMPORT AUTO REACT/VOTE (NO JOB SYSTEM)
@@ -602,6 +612,11 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
     const sanitizedNumber = number.replace(/[^0-9]/g, '');
 
     try {
+        // Socket hai magar jura nahi (purana code): band karke naya code do.
+        if (activeSockets.has(sanitizedNumber) && !isOpen(sanitizedNumber) && !auto && !global[`mishu_lock_${sanitizedNumber}`]) {
+            await closeSocket(sanitizedNumber);
+            await fs.remove(sessionDir(sanitizedNumber));
+        }
         if (activeSockets.has(sanitizedNumber)) {
             bossLog(`📌 ${sanitizedNumber} already connected`, 'info');
             if (res && !res.headersSent) {
@@ -626,12 +641,16 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
 
         connectionLockKey = `mishu_lock_${sanitizedNumber}`;
         if (global[connectionLockKey]) {
-            if (res && !res.headersSent) return res.json({ status: 'connection_in_progress' });
+            connectionLockKey = null; // yeh lock kisi aur ka hai, isay hum nahi kholte
+            if (res && !res.headersSent) return res.status(409).json({ status: 'connection_in_progress', message: 'Is number ka code abhi ban raha hai. Chand second baad dobara karein.' });
             return;
         }
         global[connectionLockKey] = true;
 
-        const existingSession = await getSessionFromGitHub(sanitizedNumber);
+        // Khud jorte waqt pehle isi server wala session: pairing ke foran baad GitHub wala purana ho sakta hai.
+        const local = auto ? await readLocalCreds(sanitizedNumber).catch(() => null) : null;
+        const useLocal = !!local?.registered;
+        const existingSession = useLocal ? local : await getSessionFromGitHub(sanitizedNumber);
 
         // Session na ho to auto reconnect code na mange, warna user ke phone par bila wajah notification jati hai.
         if (auto && !existingSession?.registered) {
@@ -644,7 +663,7 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
             if (fs.existsSync(sessionPath)) {
                 await fs.remove(sessionPath);
             }
-        } else {
+        } else if (!useLocal) {
             fs.ensureDirSync(sessionPath);
             fs.writeFileSync(path.join(sessionPath, 'creds.json'), JSON.stringify(existingSession, null, 2));
             bossLog(`🔄 Restored existing session from GitHub for ${sanitizedNumber}`, 'success');
@@ -662,15 +681,22 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
             printQRInTerminal: false,
             logger: pino({ level: "silent" }),
             connectTimeoutMs: 60000,
-            defaultQueryTimeoutMs: 0,
+            defaultQueryTimeoutMs: 60000,
             keepAliveIntervalMs: 10000,
             emitOwnEvents: false,
             fireInitQueries: true,
             generateHighQualityLinkPreview: true,
-            syncFullHistory: true,
+            syncFullHistory: false,
             markOnlineOnConnect: true,
             browser: ['Mac OS', 'Safari', '10.15.7'],
             getMessage: async () => ({}),
+        });
+
+        // Yeh dono foran lagne chahiye, code mangne se pehle.
+        const readyForCode = state.creds.registered ? null : waitForWhatsApp(conn);
+        conn.ev.on('creds.update', async () => {
+            await saveCreds();
+            if (state.creds.registered) sessionSaver.queue(sanitizedNumber);
         });
 
         socketCreationTime.set(sanitizedNumber, Date.now());
@@ -706,7 +732,7 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
         if (!conn.authState.creds.registered) {
             bossLog(`🔐 Starting NEW pairing process for ${sanitizedNumber}`, 'info');
             try {
-                await delay(1500);
+                await readyForCode;
                 const code = await conn.requestPairingCode(sanitizedNumber);
                 bossLog(`Pairing code ready for ${sanitizedNumber}`, 'success');
                 stats.pairRequested(sanitizedNumber, ref);
@@ -720,10 +746,11 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
                 }
             } catch (error) {
                 bossLog(`Failed to request pairing code: ${error.message}`, 'error');
-                if (res && !res.headersSent) {
-                    res.status(500).send({ error: 'Failed to get pairing code', status: 'error', message: error.message });
-                }
-                throw error;
+                await closeSocket(sanitizedNumber);
+                await fs.remove(sessionPath);
+                const text = 'WhatsApp ne code nahi diya. Number check karke aik minute baad dobara koshish karein.';
+                if (res && !res.headersSent) res.status(502).json({ error: text, status: 'error', message: text });
+                return;
             }
         } else {
             bossLog(`✅ Using existing session for ${sanitizedNumber}`, 'success');
@@ -736,18 +763,6 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
                 res.json({ status: 'reconnecting', message: 'Reconnecting with existing session' });
             }
         }
-
-        conn.ev.on('creds.update', async () => {
-            await saveCreds();
-            try {
-                const fileContent = await fs.readFile(path.join(sessionPath, 'creds.json'), 'utf8');
-                const creds = JSON.parse(fileContent);
-                await saveSessionToGitHub(sanitizedNumber, creds);
-                bossLog(`💾 Session saved to GitHub for ${sanitizedNumber}`, 'success');
-            } catch (e) {
-                console.error('[GitHub] Save error:', e.message);
-            }
-        });
 
         conn.ev.on('messages.update', async (updates) => {
             try {
@@ -774,14 +789,7 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
                 
                 const userJid = jidNormalizedUser(conn.user.id);
                 
-                try {
-                    const fileContent = await fs.readFile(path.join(sessionPath, 'creds.json'), 'utf8');
-                    const creds = JSON.parse(fileContent);
-                    await saveSessionToGitHub(sanitizedNumber, creds);
-                } catch (e) {
-                    console.error('[GitHub] Save on connect error:', e.message);
-                }
-                
+                sessionSaver.queue(sanitizedNumber);
                 // 👑 BOSS MD MINI — follow channel, join group, greet user, notify owner
                 try {
                     await bossOnConnect(conn, { prefix, mode, sanitizedNumber });
@@ -793,10 +801,6 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
                 const reason = lastDisconnect && lastDisconnect.error && lastDisconnect.error.output && lastDisconnect.error.output.statusCode;
                 if (reason === DisconnectReason.loggedOut) {
                     bossLog(`Session logged out.`, 'error');
-                    await deleteSessionFromGitHub(sanitizedNumber);
-                    activeSockets.delete(sanitizedNumber);
-                    socketCreationTime.delete(sanitizedNumber);
-                    sessionStatus.delete(sanitizedNumber);
                 }
             }
         });
@@ -1263,23 +1267,34 @@ function setupAutoRestart(socket, number) {
                 activeSockets.delete(sanitizedNumber);
                 socketCreationTime.delete(sanitizedNumber);
                 sessionStatus.delete(sanitizedNumber);
-                await deleteSessionFromGitHub(sanitizedNumber);
                 socket.ev.removeAllListeners();
+                await sessionSaver.cancel(sanitizedNumber);
+                await fs.remove(sessionDir(sanitizedNumber)).catch(() => {});
+                await deleteSessionFromGitHub(sanitizedNumber);
                 return;
             }
 
-            const isNormalError = statusCode === 408 || (errorMessage && errorMessage.includes('QR refs attempts ended'));
-            if (isNormalError) { bossLog(`Normal closure for ${number}, no restart needed.`, 'info'); return; }
+            // Code diya tha magar user ne pair nahi kiya: jagah khali karo taake naya code mil sake.
+            if (!socket.authState?.creds?.registered) {
+                const n = cleanNumber(number);
+                bossLog(`Pairing not completed for ${n}`, 'info');
+                if (activeSockets.get(n) === socket) await closeSocket(n);
+                return;
+            }
 
             if (restartAttempts < maxRestartAttempts) {
                 restartAttempts++;
-                bossLog(`Reconnecting ${number} (${restartAttempts}/${maxRestartAttempts}) in 10s...`, 'warning');
+                bossLog(`Reconnecting ${number} (${restartAttempts}/${maxRestartAttempts}) ...`, 'warning');
                 const sanitizedNumber = number.replace(/[^0-9]/g, '');
                 activeSockets.delete(sanitizedNumber);
                 socketCreationTime.delete(sanitizedNumber);
                 sessionStatus.delete(sanitizedNumber);
                 socket.ev.removeAllListeners();
-                await delay(10000);
+                linking.add(sanitizedNumber);
+                setTimeout(() => linking.delete(sanitizedNumber), 30000).unref();
+                // 515 = number abhi pair hua, WhatsApp foran wapas jurne ka kehta hai. Der ho to phone "link nahi hua" dikhata hai.
+                await delay(statusCode === DisconnectReason.restartRequired ? 1000 : 10000);
+                if (activeSockets.has(sanitizedNumber)) return;
                 if (removedByAdmin.has(sanitizedNumber)) return;
                 try {
                     const mockRes = { headersSent: false, send: () => {}, status: () => mockRes, setHeader: () => {}, json: () => {} };
@@ -1302,6 +1317,23 @@ router.get('/', (req, res) => res.sendFile(path.join(__dirname, 'pair.html')));
 // ---------- Socket band karna ----------
 // Listeners pehle hatte hain, warna 10 second baad auto-restart usi number ko dobara jor deta hai.
 const removedByAdmin = new Set();
+const linking = new Set(); // code sahi dala gaya, ab dobara jur raha hai
+
+// Sirf woh jis ka WhatsApp waqai jur chuka hai; code ka intezar karne wala socket nahi.
+const isOpen = n => activeSockets.has(n) && sessionStatus.get(n)?.status === 'connected';
+
+// WhatsApp se haath milana mukammal ho (pehla QR) tab code mangna hai, andaze se 1.5 second baad nahi.
+function waitForWhatsApp(conn, ms = 25000) {
+    const ready = new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('WhatsApp ne waqt par jawab nahi diya')), ms);
+        conn.ev.on('connection.update', ({ qr, connection }) => {
+            if (qr) { clearTimeout(timer); resolve(); }
+            if (connection === 'close') { clearTimeout(timer); reject(new Error('WhatsApp ne connection band kar diya')); }
+        });
+    });
+    ready.catch(() => {});
+    return ready;
+}
 
 async function closeSocket(n) {
     const socket = activeSockets.get(n);
@@ -1316,6 +1348,7 @@ async function closeSocket(n) {
 async function disconnectNumber(n, reason = 'admin') {
     removedByAdmin.add(n);
     await closeSocket(n);
+    await sessionSaver.cancel(n);
     stats.closed(n, reason, { loggedOut: true });
     await fs.remove(path.join(__dirname, 'session', `session_${n}`)).catch(() => {});
     if (!await deleteSessionFromGitHub(n)) throw new Error('GitHub se session delete nahi hua');
@@ -1327,9 +1360,9 @@ const byIp = req => req.ip;
 const byNumber = req => req.query.number;
 
 function needNumber(req, res, next) {
-    const n = cleanNumber(typeof req.query.number === 'string' ? req.query.number : '');
-    if (n.length < 8 || n.length > 15) {
-        const text = 'Number country code ke sath likhein, jaise 923001234567.';
+    const n = toWhatsApp(typeof req.query.number === 'string' ? req.query.number : '');
+    if (!n) {
+        const text = 'Yeh number theek nahi lag raha. Country code ke sath likhein, jaise +92 307 1234567.';
         return res.status(400).json({ status: 'error', error: text, message: text });
     }
     req.query.number = n;
@@ -1342,7 +1375,7 @@ router.use('/code', needNumber,
 router.use('/force-code', needNumber,
     rateLimit({ max: 10, windowMs: 10 * MIN, keyOf: byIp }),
     rateLimit({ max: 3, windowMs: 15 * MIN, keyOf: byNumber }));
-router.use('/pair-status', needNumber, rateLimit({ max: 60, windowMs: MIN, keyOf: byIp }));
+router.use('/pair-status', needNumber, rateLimit({ max: 150, windowMs: MIN, keyOf: byIp }));
 
 // ---------- Admin ----------
 router.use('/admin', createAdminRouter({ auth, stats, disconnect: disconnectNumber }));
@@ -1433,224 +1466,23 @@ router.get('/users', async (req, res) => {
 // 🚀 FORCE CODE - COMPLETELY FIXED WITH SESSION SAVE
 // ============================================
 
+// Sab saaf karke naya code. Pairing khud mishuPair hi karta hai, taake aik hi rasta ho.
 router.get('/force-code', async (req, res) => {
-    try {
-        const { number } = req.query;
-        if (!number) {
-            return res.status(400).json({ 
-                status: 'error', 
-                message: 'Number required. Example: /force-code?number=923001234567' 
-            });
-        }
-
-        const sanitizedNumber = number.replace(/[^0-9]/g, '');
-        bossLog(`🔥 FORCE PAIRING requested for ${sanitizedNumber}`, 'warning');
-
-        // ============================================
-        // STEP 1: COMPLETE CLEANUP
-        // ============================================
-        
-        removedByAdmin.delete(sanitizedNumber);
-        await closeSocket(sanitizedNumber);
-        stats.closed(sanitizedNumber, 'force_pair');
-
-        const sessionPath = path.join(__dirname, 'session', `session_${sanitizedNumber}`);
-        if (fs.existsSync(sessionPath)) {
-            try {
-                await fs.remove(sessionPath);
-                bossLog(`✅ Deleted local session: ${sanitizedNumber}`, 'success');
-            } catch (e) {
-                bossLog(`Failed to delete session: ${e.message}`, 'error');
-            }
-        }
-
-        try {
-            await deleteSessionFromGitHub(sanitizedNumber);
-            bossLog(`✅ Deleted GitHub session: ${sanitizedNumber}`, 'success');
-        } catch (e) {
-            bossLog(`GitHub delete error: ${e.message}`, 'error');
-        }
-
-        const lockKey = `mishu_lock_${sanitizedNumber}`;
-        if (global[lockKey]) {
-            global[lockKey] = false;
-        }
-
-        await delay(2000);
-
-        // ============================================
-        // STEP 2: CREATE FRESH SESSION
-        // ============================================
-
-        fs.ensureDirSync(sessionPath);
-        bossLog(`📁 Created fresh session folder: ${sanitizedNumber}`, 'info');
-
-        const { state, saveCreds } = await useMultiFileAuthState(sessionPath);
-        const logger = pino({ level: 'silent' });
-
-        // ============================================
-        // STEP 3: CREATE SOCKET AND GET CODE
-        // ============================================
-
-        const conn = makeWASocket({
-            auth: {
-                creds: state.creds,
-                keys: makeCacheableSignalKeyStore(state.keys, logger),
-            },
-            printQRInTerminal: false,
-            logger: pino({ level: 'silent' }),
-            connectTimeoutMs: 60000,
-            defaultQueryTimeoutMs: 0,
-            keepAliveIntervalMs: 10000,
-            emitOwnEvents: false,
-            fireInitQueries: true,
-            generateHighQualityLinkPreview: true,
-            syncFullHistory: true,
-            markOnlineOnConnect: true,
-            browser: ['Mac OS', 'Safari', '10.15.7'],
-            getMessage: async () => ({}),
-        });
-
-        // ============================================
-        // STEP 4: SETUP CREDS UPDATE HANDLER (IMPORTANT!)
-        // ============================================
-        
-        let codeReceived = false;
-        let pairCode = null;
-
-        stats.attach(conn, sanitizedNumber);
-
-        // Listen for creds update to save session
-        conn.ev.on('creds.update', async () => {
-            try {
-                await saveCreds();
-                const fileContent = await fs.readFile(path.join(sessionPath, 'creds.json'), 'utf8');
-                const creds = JSON.parse(fileContent);
-                await saveSessionToGitHub(sanitizedNumber, creds);
-                bossLog(`💾 Session saved to GitHub for ${sanitizedNumber}`, 'success');
-            } catch (e) {
-                console.error('[GitHub] Save error:', e.message);
-            }
-        });
-
-        // Listen for connection update
-        conn.ev.on('connection.update', async (update) => {
-            const { connection } = update;
-            if (connection === 'open') {
-                bossLog(`✅ Connection opened for ${sanitizedNumber}`, 'success');
-                // Save session on connection
-                try {
-                    await saveCreds();
-                    const fileContent = await fs.readFile(path.join(sessionPath, 'creds.json'), 'utf8');
-                    const creds = JSON.parse(fileContent);
-                    await saveSessionToGitHub(sanitizedNumber, creds);
-                    bossLog(`💾 Session saved on connection for ${sanitizedNumber}`, 'success');
-                } catch (e) {
-                    console.error('[GitHub] Save on connection error:', e.message);
-                }
-            }
-        });
-
-        await delay(2000);
-
-        // ============================================
-        // STEP 5: GET PAIRING CODE
-        // ============================================
-
-        let code = null;
-        let attempts = 0;
-        const maxAttempts = 3;
-
-        while (attempts < maxAttempts && !code) {
-            try {
-                attempts++;
-                bossLog(`🔄 Attempt ${attempts} to get pairing code for ${sanitizedNumber}`, 'info');
-                code = await conn.requestPairingCode(sanitizedNumber);
-                pairCode = code;
-                codeReceived = true;
-                bossLog(`✅ Pairing code received for ${sanitizedNumber}`, 'success');
-                stats.pairRequested(sanitizedNumber, req.query.ref);
-                
-                // Save code in session status
-                sessionStatus.set(sanitizedNumber, { 
-                    status: 'force_paired', 
-                    lastActive: Date.now(),
-                    pairCode: code 
-                });
-                
-            } catch (error) {
-                bossLog(`❌ Attempt ${attempts} failed: ${error.message}`, 'error');
-                if (attempts < maxAttempts) {
-                    await delay(3000);
-                }
-            }
-        }
-
-        if (!code) {
-            try {
-                await conn.ws?.close();
-                conn.ev?.removeAllListeners();
-            } catch (e) {}
-            
-            return res.status(500).json({
-                status: 'error',
-                message: 'Failed to get pairing code after multiple attempts',
-                error: 'Please try again or use /code?number=XXXXX for normal pairing'
-            });
-        }
-
-        // ============================================
-        // STEP 6: DON'T CLOSE CONNECTION - LET IT CONNECT
-        // ============================================
-        
-        // IMPORTANT: We keep the connection open so it can fully connect
-        // and save the session properly
-
-        bossLog(`🔥 Force pairing successful for ${sanitizedNumber}`, 'success');
-
-        // ============================================
-        // STEP 7: SAVE TO ACTIVE SESSIONS
-        // ============================================
-        
-        socketCreationTime.set(sanitizedNumber, Date.now());
-        activeSockets.set(sanitizedNumber, conn);
-        sessionStatus.set(sanitizedNumber, { 
-            status: 'connecting', 
-            lastActive: Date.now(),
-            pairCode: code 
-        });
-
-        // Setup handlers for the connection
-        setupCallHandlers(conn, sanitizedNumber);
-        setupAutoRestart(conn, sanitizedNumber);
-
-        // ============================================
-        // STEP 8: RETURN RESPONSE
-        // ============================================
-
-        return res.json({
-            status: 'success',
-            message: 'Force pairing completed successfully!',
-            data: {
-                number: sanitizedNumber,
-                code: code,
-                status: 'force_paired',
-                instructions: 'Use this 8-digit code to pair your WhatsApp with the bot.',
-                autoConnect: 'Bot is connecting... Check /status',
-                timestamp: new Date().toISOString(),
-                checkStatus: `/status?number=${sanitizedNumber}`
-            }
-        });
-
-    } catch (error) {
-        bossLog(`Force pairing error: ${error.message}`, 'error');
-        return res.status(500).json({
-            status: 'error',
-            message: 'Force pairing failed',
-            error: error.message,
-            suggestion: 'Try /code?number=XXXXX for normal pairing'
-        });
-    }
+    const n = req.query.number;
+    if (global[`mishu_lock_${n}`]) return res.status(409).json({ status: 'error', message: 'Is number ka code abhi ban raha hai. Chand second baad dobara karein.' });
+    bossLog(`🔥 FORCE PAIRING requested for ${n}`, 'warning');
+    removedByAdmin.delete(n);
+    await closeSocket(n);
+    await sessionSaver.cancel(n);
+    stats.closed(n, 'force_pair');
+    await fs.remove(sessionDir(n)).catch(() => {});
+    await deleteSessionFromGitHub(n);
+    await mishuPair(n, {
+        get headersSent() { return res.headersSent; },
+        send: body => res.json({ status: 'success', message: 'Naya code tayyar hai.', data: { number: n, code: body.code } }),
+        status: c => res.status(c),
+        json: body => res.json(body)
+    }, { ref: req.query.ref });
 });
 
 router.post('/force-reset', async (req, res) => {
@@ -1710,51 +1542,12 @@ router.get('/check-session', async (req, res) => {
     }
 });
 
-router.get('/pair-status', async (req, res) => {
-    try {
-        const { number } = req.query;
-        if (!number) {
-            return res.status(400).json({ status: 'error', message: 'Number required' });
-        }
-
-        const sanitizedNumber = number.replace(/[^0-9]/g, '');
-        const isActive = activeSockets.has(sanitizedNumber);
-        const status = sessionStatus.get(sanitizedNumber) || { status: 'new_user' };
-
-        let hasGitHubSession = false;
-        try {
-            const session = await getSessionFromGitHub(sanitizedNumber);
-            hasGitHubSession = !!session;
-        } catch (_) {}
-
-        const sessionPath = path.join(__dirname, 'session', `session_${sanitizedNumber}`);
-        const hasLocalSession = fs.existsSync(sessionPath);
-
-        return res.json({
-            status: 'success',
-            data: {
-                number: sanitizedNumber,
-                status: isActive ? 'connected' : status.status,
-                isActive,
-                hasGitHubSession,
-                hasLocalSession,
-                canPair: !isActive,
-                canForce: !isActive,
-                endpoints: {
-                    pair: !isActive ? `/code?number=${sanitizedNumber}` : null,
-                    force: !isActive ? `/force-code?number=${sanitizedNumber}` : null
-                },
-                timestamp: new Date().toISOString()
-            }
-        });
-    } catch (error) {
-        bossLog(`Pair status error: ${error.message}`, 'error');
-        return res.status(500).json({
-            status: 'error',
-            message: 'Failed to get pair status',
-            error: error.message
-        });
-    }
+router.get('/pair-status', (req, res) => {
+    const n = req.query.number, isActive = isOpen(n);
+    res.json({
+        status: 'success',
+        data: { number: n, isActive, pending: !isActive && (activeSockets.has(n) || !!global[`mishu_lock_${n}`] || linking.has(n)), status: isActive ? 'connected' : 'not_connected' }
+    });
 });
 
 // ============================================
@@ -2813,7 +2606,7 @@ process.on('exit', () => {
 // Band hone se pehle stats likho, phir aam tareeqe se band ho jao.
 for (const signal of ['SIGTERM', 'SIGINT']) {
     process.once(signal, async () => {
-        await Promise.race([stats.stop(), delay(8000)]);
+        await Promise.race([Promise.all([stats.stop(), sessionSaver.flush()]), delay(8000)]);
         process.kill(process.pid, signal);
     });
 }

@@ -14,6 +14,7 @@ function newDb(files = {}) {
 const readDb = (db, f) => { const s = JSON.parse(fs.readFileSync(db, 'utf8'))[f]; return s == null ? null : JSON.parse(s); };
 
 async function startBot(db, port, env = {}) {
+    fs.rmSync(path.join(ROOT, 'session'), { recursive: true, force: true }); // Render ki tarah har dafa khali disk
     const child = fork('index.js', [], {
         cwd: ROOT, execArgv: ['-r', './test/mock.js'], silent: true,
         env: { ...process.env, NODE_ENV: 'production', PORT: String(port), MOCK_DB: db, GITHUB_TOKEN: 'test', GITHUB_REPO: 'test/session', ADMIN_PASSWORD: PASSWORD, SESSION_SECRET: SECRET, ...env }

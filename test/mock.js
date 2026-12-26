@@ -10,7 +10,7 @@ const files = () => JSON.parse(fs.readFileSync(DB, 'utf8'));
 const store = f => fs.writeFileSync(DB, JSON.stringify(f));
 const shaOf = s => crypto.createHash('sha1').update(s).digest('hex');
 const sockets = new Map();
-let githubDown = false, puts = {};
+let slowGithub = 0, githubDown = false, puts = {};
 
 async function github(cfg) {
     const reply = (status, data) => {
@@ -26,6 +26,7 @@ async function github(cfg) {
     if (cur !== body.sha) return reply(cur && !body.sha ? 422 : 409, { message: 'sha mismatch' });
     if (method === 'delete') { delete f[path]; store(f); return reply(200, {}); }
     puts[path] = (puts[path] || 0) + 1;
+    if (slowGithub) await new Promise(r => setTimeout(r, slowGithub));
     f[path] = Buffer.from(body.content, 'base64').toString('utf8'); store(f);
     return reply(200, { content: { sha: shaOf(f[path]) } });
 }
@@ -49,9 +50,10 @@ function fakeSocket({ auth }) {
     const conn = {
         ev, authState: auth, user: undefined, number: me,
         ws: { close: async () => { ev.emit('connection.update', { connection: 'close', lastDisconnect: { error: { output: { statusCode: 428 }, message: 'closed' } } }); } },
-        requestPairingCode: async n => { conn.number = n; auth.creds.me = { id: `${n}@s.whatsapp.net` }; sockets.set(n, conn); ev.emit('creds.update'); return 'ABCD1234'; },
+        requestPairingCode: async n => { if (!conn.ready) throw new Error('Connection Closed'); if (!/^92\d{10}$/.test(n)) throw new Error('mock: aisa number WhatsApp par nahi'); conn.number = n; auth.creds.me = { id: `${n}@s.whatsapp.net` }; sockets.set(n, conn); ev.emit('creds.update'); return 'ABCD1234'; },
         sendMessage: async () => ({}), sendPresenceUpdate: async () => {}, updateProfileStatus: async () => {}
     };
+    setTimeout(() => { conn.ready = true; if (!auth.creds.registered) ev.emit('connection.update', { qr: 'x' }); }, 60);
     if (me) {
         sockets.set(me, conn);
         if (auth.creds.registered) setTimeout(() => open(conn), 5);
@@ -74,6 +76,6 @@ process.on('message', async m => {
     if (m.cmd === 'close') close(c, m.code);
     if (m.cmd === 'message') c.ev.emit('messages.upsert', { type: 'notify', messages: [{ key: { remoteJid: `${m.number}@s.whatsapp.net`, fromMe: true, id: 'X' }, message: { conversation: m.text } }] });
     if (m.cmd === 'spy') c.sendMessage = async (jid, content) => { process.send({ sent: content }); return { key: { id: 'Y' } }; };
-    if (m.cmd === 'github') githubDown = m.down;
+    if (m.cmd === 'github') { githubDown = m.down; slowGithub = m.slow || 0; }
     process.send({ ok: m.id, puts });
 });

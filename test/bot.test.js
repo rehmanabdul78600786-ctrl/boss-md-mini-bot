@@ -79,6 +79,7 @@ test('poora safar: code, join, command, toot kar wapas, restart, logout', async 
     await bot.tell({ cmd: 'close', number: N, code: 401 });
     s = await bot.until(x => x.users[0].status === 'logged_out', 'logout');
     assert.equal(s.events.at(-1).type, 'logged_out');
+    for (let i = 0; i < 40 && readDb(db, `users/${N}/creds.json`); i++) await sleep(50);
     assert.equal(readDb(db, `users/${N}/creds.json`), null);
     // dobara pair: pehli tareekh wahi, ginti 2
     await bot.get(`/code?number=${N}&ref=sara`); await bot.tell({ cmd: 'paired', number: N, name: 'Ali Raza' });
@@ -127,4 +128,42 @@ test('500 users', async t => {
     const again = (await bot.api(`/admin/api/state?v=${s.version}`)).body; assert.equal(again.users, undefined);
     const text = JSON.stringify(s); assert.ok(!/creds|pairCode|registered/.test(text));
     console.log(`500 users ka jawab: ${Math.round(text.length / 1024)} KB`);
+});
+
+test('number kisi bhi shakal mein likho, WhatsApp ko country code ke sath hi jata hai', async t => {
+    const db = newDb(), bot = await startBot(db, ++port); t.after(bot.stop); await bot.login();
+    for (const [i, typed] of ['03076411099', '3076411098', '00923076411097', '+92 307-6411096'].entries()) {
+        const full = `92307641109${9 - i}`;
+        assert.equal((await (await bot.get(`/code?number=${encodeURIComponent(typed)}`)).json()).code, 'ABCD1234', typed);
+        await bot.tell({ cmd: 'paired', number: full, name: 'T' });
+        await bot.until(x => x.users.some(u => u.number === full && u.status === 'online'), full);
+    }
+    for (const bad of ['01234', '0999', '92307641', '9230764110991234']) assert.equal((await bot.get(`/code?number=${bad}`)).status, 400, bad);
+});
+
+test('code ka waqt khatam ho to dobara naya code milta hai, aur na-jure number save nahi hote', async t => {
+    const db = newDb(), bot = await startBot(db, ++port); t.after(bot.stop);
+    await bot.get(`/code?number=${N}`); await bot.tell({ cmd: 'close', number: N, code: 408 }); await sleep(100);
+    const st = (await (await bot.get(`/pair-status?number=${N}`)).json()).data; assert.deepEqual([st.isActive, st.pending], [false, false]);
+    assert.equal((await (await bot.get(`/code?number=${N}`)).json()).code, 'ABCD1234');
+    assert.equal((await (await bot.get(`/pair-status?number=${N}`)).json()).data.pending, true);
+    // code dekh kar dobara dabaya: naya code, "already connected" nahi
+    assert.equal((await (await bot.get(`/code?number=${N}`)).json()).code, 'ABCD1234');
+    await sleep(300); assert.equal(readDb(db, 'sessions.json'), null);
+});
+
+test('GitHub sust ya band ho to bhi pairing mukammal hoti hai', async t => {
+    const db = newDb(), bot = await startBot(db, ++port); t.after(bot.stop); await bot.login();
+    await bot.get(`/code?number=${N}`); await bot.tell({ cmd: 'github', down: true });
+    await bot.tell({ cmd: 'paired', number: N, name: 'S' });
+    await bot.until(x => x.users.some(u => u.status === 'online'), 'GitHub ke baghair join');
+    await bot.tell({ cmd: 'github', down: false });
+    for (let i = 0; i < 150 && !readDb(db, `users/${N}/creds.json`); i++) await sleep(100);
+    assert.equal(readDb(db, `users/${N}/creds.json`).registered, true, 'GitHub wapas aya to session save hua');
+});
+
+test('jura hua user connection timeout (408) par khud wapas jurta hai', async t => {
+    const { files, nums } = seed(1), bot = await startBot(newDb(files), ++port); t.after(bot.stop); await bot.login();
+    await bot.until(x => x.users[0]?.status === 'online'); await bot.tell({ cmd: 'close', number: nums[0], code: 408 });
+    const s = await bot.until(x => x.events.length === 3 && x.users[0].status === 'online', '408 ke baad'); assert.deepEqual(s.events.map(e => e.type), ['reconnected', 'disconnected', 'reconnected']);
 });
