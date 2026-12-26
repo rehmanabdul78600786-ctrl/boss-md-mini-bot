@@ -1,75 +1,128 @@
-<h1 align="center">👑 BOSS MD MINI</h1>
+<div align="center">
 
-<p align="center">
-  A fast, multi-device WhatsApp bot — built and owned by <b>Abdul Rehman</b>.
-</p>
+<img src="assets/banner.svg" width="100%" alt="BOSS MD MINI, WhatsApp bot by Abdul Rehman">
 
-<p align="center">
-  <a href="https://boss-abdul-rehman.vercel.app">🌐 Website</a> •
-  <a href="https://whatsapp.com/channel/0029VbC210i2P59dHYVlXW1K">📢 Channel</a> •
-  <a href="https://chat.whatsapp.com/BVsM31RAp4QBXZCd8SEiIN">👥 Group</a> •
-  <a href="https://boss-md-pairing.onrender.com">🔗 Get Session</a> •
-  <a href="https://wa.me/923076411099">💬 Owner</a>
-</p>
+<h1>BOSS MD MINI</h1>
 
----
+**WhatsApp ka tez multi-device bot: 214 commands, apni pairing site aur live admin dashboard.**
 
-## ✨ What it does
+<a href="https://render.com/deploy?repo=https://github.com/rehmanabdul78600786-ctrl/boss-md-mini-bot"><img src="https://img.shields.io/badge/Deploy_to_Render-e0ae55?style=for-the-badge&logo=render&logoColor=black" alt="Deploy to Render"></a>
+<a href="https://whatsapp.com/channel/0029VbC210i2P59dHYVlXW1K"><img src="https://img.shields.io/badge/WhatsApp_Channel-0f7a4a?style=for-the-badge&logo=whatsapp&logoColor=white" alt="WhatsApp Channel"></a>
+<a href="https://chat.whatsapp.com/BVsM31RAp4QBXZCd8SEiIN"><img src="https://img.shields.io/badge/Group_Join-0f7a4a?style=for-the-badge&logo=whatsapp&logoColor=white" alt="WhatsApp Group"></a>
+<a href="https://wa.me/923076411099"><img src="https://img.shields.io/badge/Owner-141917?style=for-the-badge&logo=whatsapp&logoColor=e0ae55" alt="Owner se baat"></a>
 
-- ⚡ **Ultra-fast** — plugin engine loads every command once and answers instantly.
-- 🔐 **GitHub session** — your login is stored safely in your own private repo.
-- 🧰 **Built-in toolkit** — `weather`, `pray`, `qr`, `trt`, `wiki`, `define`, `github`, `rate`, `quote`, `ss` (same engine as the [Boss tools site](https://abdul-rehman-tools.vercel.app)).
-- 🎬 **Downloaders** — songs, videos and social media.
-- 🛡️ **Protection** — anti-delete, anti-call, anti-link, anti-bad-word.
-- 👁️ **Automation** — auto status view/react, always online, presence control.
-- 👋 On connect it greets you, follows the owner channel, joins the owner group, and notifies the owner.
-- 🎨 One consistent **BOSS MD MINI** message design across every plugin.
+[Khoobiyan](#features) | [Deploy](#deploy) | [Dashboard](#dashboard) | [Commands](#commands) | [Website](https://boss-abdul-rehman.vercel.app)
 
-## 🚀 Deploy
+</div>
 
-1. **Fork** this repo.
-2. Create a **classic GitHub token** with `repo` scope, and an empty **session repo**.
-3. Set these environment variables:
+```bash
+git clone https://github.com/rehmanabdul78600786-ctrl/boss-md-mini-bot && cd boss-md-mini-bot && npm install && npm start
+```
 
-| Variable | Example | Needed |
+<img src="assets/divider.svg" width="100%" alt="">
+
+<a id="features"></a>
+## Is mein kya hai
+
+<img src="assets/features.svg" width="100%" alt="Downloads, group control, AI chat, audio studio, anti-delete aur Boss Control dashboard">
+
+<img src="assets/divider.svg" width="100%" alt="">
+
+<a id="deploy"></a>
+## 5 qadam mein chalayein
+
+1. Is repo ko **Fork** karein.
+2. GitHub par aik naya **private** repo banayein, jaise `boss-session`. Is mein WhatsApp sessions save honge.
+3. [Fine-grained token](https://github.com/settings/personal-access-tokens/new) banayein: sirf usi private repo ke liye, **Contents: Read and write**.
+4. Upar **Deploy to Render** dabayein aur yeh cheezein likhein:
+
+| Naam | Misaal | Zaroori |
 |---|---|---|
-| `GITHUB_TOKEN` | `ghp_xxx` | ✅ |
-| `GITHUB_REPO` | `your-name/session` | ✅ |
-| `OWNER_NUMBER` | `923076411099` | ✅ |
+| `GITHUB_TOKEN` | aap ka token | haan |
+| `GITHUB_REPO` | `your-name/boss-session` | haan |
+| `OWNER_NUMBER` | `923076411099` | haan |
 | `ADMIN_PASSWORD` | kam az kam 10 harf | dashboard ke liye |
-| `SESSION_SECRET` | kam az kam 32 harf ka random text | dashboard ke liye |
-| `ALLOWED_ORIGINS` | `https://meri-site.com` | optional |
-| `PREFIX` | `.` | optional |
-| `MODE` | `public` | optional |
-| `GEMINI_API_KEY` | for `.ai` | optional |
+| `SESSION_SECRET` | kam az kam 32 harf, Render khud bana deta hai | dashboard ke liye |
 
-4. **Get your session** from the pairing site → **https://boss-md-pairing.onrender.com**, or run it yourself: `npm install && npm start`, open the server URL, enter your number, and link with the pairing code.
+5. Apni site kholein, number likhein, code WhatsApp ke **Linked Devices** mein dalein. Phir `.menu` likhein.
 
-## BOSS CONTROL (admin dashboard)
+> [!WARNING]
+> Session repo **private** hi rakhein aur token kisi ko na dein. Jis ke paas yeh hon, woh aap ke users ke WhatsApp tak pohanch sakta hai.
 
-Pata: `https://<aap-ki-site>/admin`. Kitne log jure, kaun online hai, aaj kaun aya aur kaun gaya.
+```mermaid
+flowchart LR
+    A[Pairing page] -->|code| B[WhatsApp]
+    B --> C[Bot]
+    C -->|session| D[(Private repo)]
+    C -->|kaun aya, kaun gaya| E[Boss Control]
+```
 
-- `ADMIN_PASSWORD` aur `SESSION_SECRET` dono set na hon to dashboard band rehta hai. Pairing aur bot chalte rehte hain. Dono sirf Render ke **Environment** tab mein likhein, code ya chat mein nahi. Password badalne se purane login khatam ho jate hain.
-- `GITHUB_REPO` **private** repo hona chahiye: us mein WhatsApp sessions aur users ke number hote hain.
-- History session repo ki `stats/users.json` aur `stats/events.json` (aakhri 1000) mein jati hai. 60 second mein aik dafa aur server band hote waqt save hoti hai. Server achanak crash ho to aakhri 60 second ki history ja sakti hai.
-- Purane users ki join tareekh "Maloom nahi" rehti hai. Hamare server ke restart ko kisi user ka ana jana nahi gina jata.
-- Ref link: `https://<aap-ki-site>/?ref=ali`.
-- Admin login zaroori: `/users`, `/active`, `/status`, `/check-session`, `/react`, `/auto-react`, `/auto-vote`, `/auto-react-vote`, `/channel-react*`. `/disconnect` aur `/force-reset` ab sirf POST hain, admin login aur CSRF token ke sath.
+<img src="assets/divider.svg" width="100%" alt="">
+
+<a id="dashboard"></a>
+## Boss Control
+
+Ring ka har roshan nuqta aik online user hai. Koi jure to naya nuqta jalta hai, jaye to bujh jata hai. Pata: `aap-ki-site/admin`
+
+<img src="assets/dashboard.png" width="100%" alt="Boss Control dashboard laptop aur phone par, naqli test data ke sath">
+
+<sub>Tasveer mein naam aur ginti naqli test data hain.</sub>
+
+- Kul users, abhi online, aaj naye aur 7 din mein gaye, har 10 second mein taza.
+- Search, filter, CSV export, har user ki timeline aur Disconnect.
+- `aap-ki-site/?ref=ali` jaise link se pata chalta hai kaun kis ke zariye aya.
+
+<details>
+<summary><b>Dashboard aur security ki tafseel</b></summary>
+
+- `ADMIN_PASSWORD` aur `SESSION_SECRET` dono set na hon to dashboard band rehta hai, pairing aur bot chalte rehte hain. Password badalne se purane login khatam ho jate hain.
+- 5 ghalat koshish par login 15 minute ke liye band.
+- History session repo ki `stats/users.json` aur `stats/events.json` (aakhri 1000) mein jati hai, 60 second mein aik dafa aur server band hote waqt. Server achanak crash ho to aakhri 60 second ki history ja sakti hai.
+- Purane users ki join tareekh "Maloom nahi" rehti hai. Server ke apne restart ko kisi user ka ana jana nahi gina jata.
+- Admin login zaroori: `/users`, `/active`, `/status`, `/check-session`, `/react`, `/auto-react`, `/auto-vote`, `/auto-react-vote`, `/channel-react*`. `/disconnect` aur `/force-reset` sirf POST hain, login aur CSRF token ke sath.
 - Khule raste: `/`, `/ping`, aur rate limit ke sath `/code`, `/force-code`, `/pair-status`.
 
-Test: `npm install && npm test` (GitHub aur WhatsApp naqli hote hain, asli account par kuch nahi jata).
+</details>
 
-## 🧩 Commands
+<img src="assets/divider.svg" width="100%" alt="">
 
-Type `.menu` on WhatsApp to see every command, grouped by category.
+<a id="commands"></a>
+## Commands
 
-## ⚙️ Config
+Poori list ke liye WhatsApp par `.menu` likhein. Chand mashhoor:
 
-All settings live in [`config.js`](config.js) and can be overridden with environment variables.
+| Kaam | Commands |
+|---|---|
+| Downloads | `.audio` `.video` `.tiktok` `.fb` `.igdl` `.spotify` `.apk` `.mediafire` |
+| Group | `.tagall` `.kick` `.promote` `.mute` `.antilink` `.antibad` `.poll` |
+| AI | `.ai` `.openai` `.deepseek` `.aimusic` |
+| Audio asar | `.bass` `.robot` `.nightcore` `.slow` `.reverse` `.deep` |
+| Tools | `.weather` `.pray` `.qr` `.trt` `.wiki` `.ss` `.tourl` |
+| Mazay | `.ship` `.truth` `.dare` `.8ball` `.joke` `.meme` |
 
----
+<details>
+<summary><b>Optional settings</b></summary>
 
-<p align="center">
-  Made with ❤️ by <b>Abdul Rehman</b> — Gujrat, Pakistan<br>
-  <sub>Base engine credit: original Mini-bot template, rebuilt and extended for BOSS MD MINI.</sub>
-</p>
+| Naam | Default | Kaam |
+|---|---|---|
+| `PREFIX` | `.` | command se pehle ka nishan |
+| `MODE` | `public` | kaun commands chala sakta hai |
+| `GEMINI_API_KEY` | khali | `.ai` ke liye |
+| `ALLOWED_ORIGINS` | khali | doosri site se pairing |
+
+Baqi sab [`config.js`](config.js) mein. Test: `npm test` (GitHub aur WhatsApp naqli hote hain).
+
+</details>
+
+> [!NOTE]
+> Yeh WhatsApp ka official bot nahi. Spam ya ghalat istemal par number ban ho sakta hai.
+
+<img src="assets/divider.svg" width="100%" alt="">
+
+<div align="center">
+
+**Abdul Rehman** ne Gujrat, Pakistan mein banaya. [MIT License](LICENSE)
+
+<sub>Base engine: original Mini-bot template, BOSS MD MINI ke liye dobara banaya aur barhaya gaya.</sub>
+
+</div>

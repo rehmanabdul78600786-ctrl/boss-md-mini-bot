@@ -1,0 +1,21 @@
+# Render Blueprint: README ka "Deploy to Render" button isay parhta hai.
+# Secrets yahan nahi, Render khud poochta hai.
+services:
+  - type: web
+    name: boss-md-mini
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /ping
+    envVars:
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: GITHUB_REPO
+        sync: false
+      - key: OWNER_NUMBER
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
