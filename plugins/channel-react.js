@@ -16,8 +16,8 @@ const GIST_RAW_URL = "https://raw.githubusercontent.com/rehmanabdul78600786-ctrl
 // ============================================
 // 📌 DEFAULT CHANNEL
 // ============================================
-const DEFAULT_CHANNEL_JID = "120363348739987203@newsletter";
-let CHANNEL_JIDS = [DEFAULT_CHANNEL_JID];
+const DEFAULT_CHANNEL_JID = require('../config').CHANNEL_JID;
+let CHANNEL_JIDS = require('../config').CHANNEL_IDS;
 
 // ============================================
 // 📌 REACT EMOJIS

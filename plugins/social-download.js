@@ -402,11 +402,7 @@ mishu({
                 mentionedJid: [m.sender],
                 forwardingScore: 999,
                 isForwarded: true,
-                forwardedNewsletterMessageInfo: {
-                    newsletterJid: '120363348739987203@newsletter',
-                    newsletterName: '🌸 BOSS MD MINI 🌸',
-                    serverMessageId: 143
-                }
+                forwardedNewsletterMessageInfo: require('../lib/brand').channel()
             }
         }, { quoted: fakevCard });
 
@@ -463,11 +459,7 @@ mishu({
                     mentionedJid: [m.sender],
                     forwardingScore: 999,
                     isForwarded: true,
-                    forwardedNewsletterMessageInfo: {
-                        newsletterJid: '120363348739987203@newsletter',
-                        newsletterName: '🌸 BOSS MD MINI 🌸',
-                        serverMessageId: 143
-                    }
+                    forwardedNewsletterMessageInfo: require('../lib/brand').channel()
                 }
             }, { quoted: fakevCard });
         } else if (mimetype.startsWith('video')) {
@@ -478,11 +470,7 @@ mishu({
                     mentionedJid: [m.sender],
                     forwardingScore: 999,
                     isForwarded: true,
-                    forwardedNewsletterMessageInfo: {
-                        newsletterJid: '120363348739987203@newsletter',
-                        newsletterName: '🌸 BOSS MD MINI 🌸',
-                        serverMessageId: 143
-                    }
+                    forwardedNewsletterMessageInfo: require('../lib/brand').channel()
                 }
             }, { quoted: fakevCard });
         } else {
@@ -495,11 +483,7 @@ mishu({
                     mentionedJid: [m.sender],
                     forwardingScore: 999,
                     isForwarded: true,
-                    forwardedNewsletterMessageInfo: {
-                        newsletterJid: '120363348739987203@newsletter',
-                        newsletterName: '🌸 BOSS MD MINI 🌸',
-                        serverMessageId: 143
-                    }
+                    forwardedNewsletterMessageInfo: require('../lib/brand').channel()
                 }
             }, { quoted: fakevCard });
         }
@@ -565,48 +549,9 @@ mishu({
                 mentionedJid: [m.sender],
                 forwardingScore: 999,
                 isForwarded: true,
-                forwardedNewsletterMessageInfo: {
-                    newsletterJid: '120363348739987203@newsletter',
-                    newsletterName: '🌸 BOSS MD MINI 🌸',
-                    serverMessageId: 143
-                }
+                forwardedNewsletterMessageInfo: require('../lib/brand').channel()
             }
         }, { quoted: fakevCard });
-
-        // ── Send to Channel/Newsletter ──
-        try {
-            const channelText = `
-╭────────────────────◇
-│ 👑 𝗕𝗢𝗦𝗦 𝗠𝗗 𝗠𝗜𝗡𝗜 👑
-│  ✿━━━━━━━━━━━━━━━✿
-│ 📥 *MediaFire Download*
-│ 📄 *File:* ${fileName || 'N/A'}
-│ 📦 *Size:* ${size || 'N/A'}
-│ 📅 *Date:* ${date || 'N/A'}
-│ 🔗 *Source:* ${q}
-╰────────────────────○
-> 🦋⃟ 𝗕𝗢𝗦𝗦 𝗠𝗗 𝗠𝗜𝗡𝗜🦋⃟‌💙
-            `.trim();
-
-            await mishu.sendMessage('120363348739987203@newsletter', {
-                text: channelText,
-                contextInfo: {
-                    forwardingScore: 999,
-                    isForwarded: true
-                }
-            });
-
-            await mishu.sendMessage('120363348739987203@newsletter', {
-                document: fileResponse.data,
-                mimetype: fileType || 'application/octet-stream',
-                fileName: fileName || 'mediafire_file',
-                caption: `📥 ${fileName || 'N/A'} | ${size || 'N/A'}`
-            });
-
-            console.log('🌸 File sent to channel');
-        } catch (channelError) {
-            console.error('🌸 Channel send error:', channelError.message);
-        }
 
         // ── Reaction ──
         await mishu.sendMessage(from, { react: { text: '💖', key: mek.key } });
@@ -657,11 +602,7 @@ mishu({
                 mentionedJid: [m.sender],
                 forwardingScore: 999,
                 isForwarded: true,
-                forwardedNewsletterMessageInfo: {
-                    newsletterJid: '120363348739987203@newsletter',
-                    newsletterName: '🌸 BOSS MD MINI 🌸',
-                    serverMessageId: 143
-                }
+                forwardedNewsletterMessageInfo: require('../lib/brand').channel()
             }
         }, { quoted: fakevCard });
 
@@ -683,11 +624,7 @@ mishu({
                 mentionedJid: [m.sender],
                 forwardingScore: 999,
                 isForwarded: true,
-                forwardedNewsletterMessageInfo: {
-                    newsletterJid: '120363348739987203@newsletter',
-                    newsletterName: '🌸 BOSS MD MINI 🌸',
-                    serverMessageId: 143
-                }
+                forwardedNewsletterMessageInfo: require('../lib/brand').channel()
             }
         }, { quoted: fakevCard });
 

@@ -167,3 +167,31 @@ test('jura hua user connection timeout (408) par khud wapas jurta hai', async t 
     await bot.until(x => x.users[0]?.status === 'online'); await bot.tell({ cmd: 'close', number: nums[0], code: 408 });
     const s = await bot.until(x => x.events.length === 3 && x.users[0].status === 'online', '408 ke baad'); assert.deepEqual(s.events.map(e => e.type), ['reconnected', 'disconnected', 'reconnected']);
 });
+
+test('aik command par aik jawab; dobara aya, purana ya sath aya message bhi theek chalta hai', async t => {
+    const { files, nums: [n] } = seed(1), bot = await startBot(newDb(files), ++port); t.after(bot.stop); await bot.login();
+    await bot.until(x => x.users[0]?.status === 'online'); await bot.tell({ cmd: 'spy', number: n });
+    const send = async (text, o = {}) => { bot.sent.length = 0; await bot.tell({ cmd: 'message', number: n, text, ...o }); if (o.twice) await bot.tell({ cmd: 'message', number: n, text, ...o }); await sleep(900); return bot.sent.filter(s => !s.react && !s.edit); };
+    assert.equal((await send('.ping', { mid: 'AAA', twice: true })).length, 1, 'wahi message do dafa aye to aik jawab');
+    assert.equal((await send('.ping', { at: Math.floor(Date.now() / 1000) - 900 })).length, 0, '15 minute purane message ka jawab nahi');
+    for (const c of ['.menu', '.menu all', '.menu download', '.runtime', '.owner', '.online', '.settings']) assert.equal((await send(c)).length, 1, c);
+    const menu = (await send('.menu'))[0]; assert.match(menu.image.url, /assets\/pics\//); assert.match(menu.caption, /BOSS MD MINI/);
+});
+test('bot mein kisi aur bot ka naam, channel ya number nahi', () => {
+    const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
+    for (const d of ['plugins', 'lib', '.']) for (const f of fs.readdirSync(path.join(root, d)).filter(f => f.endsWith('.js'))) {
+        const s = fs.readFileSync(path.join(root, d, f), 'utf8').normalize('NFKD').replace(/https?:\/\/[^\s'"`]*api[^\s'"`]*/gi, '');
+        assert.ok(!/arslan[\W_]*md|120363348739987203|IVh7TBHhueX64Gz4TAOdVM|0029VarfjW04tRrmwfb8x306|92323\d{7}/i.test(s), `${d}/${f}`);
+    }
+});
+
+test('jurne par user ko uski pic ke sath message, owner ko khabar, aur restart par dobara nahi', async t => {
+    const db = newDb(); let bot = await startBot(db, ++port); t.after(() => bot.stop()); await bot.login();
+    await bot.get(`/code?number=${N}`); await bot.tell({ cmd: 'paired', number: N, name: 'A' });
+    await bot.until(x => x.users[0]?.status === 'online'); await sleep(400);
+    const mine = bot.early.filter(m => m.jid.startsWith(N)), owner = bot.early.filter(m => m.jid.startsWith('923076411099'));
+    assert.equal(mine.length, 1); assert.match(mine[0].image, /assets\/connect\.jpg$/); assert.match(mine[0].caption, /Bot jur gaya/); assert.equal(owner.length, 1);
+    assert.ok(require('fs').existsSync(mine[0].image));
+    await bot.stop(); bot = await startBot(db, ++port); await bot.login(); await bot.until(x => x.users[0]?.status === 'online'); await sleep(400);
+    assert.equal(bot.early.length, 0);
+});

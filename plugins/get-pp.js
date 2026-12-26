@@ -135,11 +135,7 @@ ${displayNumber ? `│  ✿ 📱 *Number:* ${displayNumber}` : ''}
                 mentionedJid: [target],
                 forwardingScore: 999,
                 isForwarded: true,
-                forwardedNewsletterMessageInfo: {
-                    newsletterJid: '120363348739987203@newsletter',
-                    newsletterName: '🌸 BOSS MD MINI 🌸',
-                    serverMessageId: 143
-                }
+                forwardedNewsletterMessageInfo: require('../lib/brand').channel()
             }
         }, { quoted: fakevCard });
 

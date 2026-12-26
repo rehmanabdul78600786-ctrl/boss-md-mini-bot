@@ -5,7 +5,7 @@
 // ============================================
 
 const { mishu } = require('../mishu');
-const { sendInteractiveMessage } = require('gifted-btns');
+const { sendInteractiveMessage } = require('../lib/buttons');
 const axios = require('axios');
 const fs = require('fs');
 const path = require('path');

@@ -5,7 +5,7 @@
 // ============================================
 
 const { mishu } = require('../mishu');
-const { sendInteractiveMessage } = require('gifted-btns');
+const { sendInteractiveMessage } = require('../lib/buttons');
 const axios = require('axios');
 const fs = require('fs');
 const path = require('path');
@@ -135,14 +135,14 @@ mishu({
                     name: 'cta_url',
                     buttonParamsJson: JSON.stringify({
                         display_text: '🎵 Play Online',
-                        url: arslanmd.xo.je
+                        url: config.WEBSITE
                     })
                 },
                 {
                     name: 'cta_url',
                     buttonParamsJson: JSON.stringify({
                         display_text: '📥 Download MP3',
-                        url: arslanmd.xo.je
+                        url: config.WEBSITE
                     })
                 },
                 {

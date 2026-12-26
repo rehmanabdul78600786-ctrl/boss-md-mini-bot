@@ -122,9 +122,7 @@ const OWNER_NAME = config.OWNER_NAME || 'ᴀʙᴅᴜʟ ʀᴇʜᴍᴀɴ';
 const OWNER_NUMBER = config.OWNER_NUMBER || ['923076411099'];
 
 // ========== CHANNEL SETTINGS ==========
-const CHANNEL_IDS = config.CHANNEL_IDS || [
-    '120363348739987203@newsletter'
-];
+const CHANNEL_IDS = config.CHANNEL_IDS; // aap ka channel jurte waqt khud ata hai (lib/brand.js)
 
 const REACT_EMOJIS = config.REACT_EMOJIS || [
     "🤍", "🥰", "🪸", "🖤", "💜", "💙", "💚", "💛", "🧡", "❤",
@@ -687,6 +685,8 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
             fireInitQueries: true,
             generateHighQualityLinkPreview: true,
             syncFullHistory: false,
+            // Purani chats bot ke kaam ki nahi. Inhein parhne mein free server kai minute phansa rehta tha aur commands ruki rehti thin.
+            shouldSyncHistoryMessage: ({ syncType }) => ![2, 3, 6].includes(syncType), // FULL, RECENT, ON_DEMAND
             markOnlineOnConnect: true,
             browser: ['Mac OS', 'Safari', '10.15.7'],
             getMessage: async () => ({}),
@@ -736,6 +736,7 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
                 const code = await conn.requestPairingCode(sanitizedNumber);
                 bossLog(`Pairing code ready for ${sanitizedNumber}`, 'success');
                 stats.pairRequested(sanitizedNumber, ref);
+                freshPairs.add(sanitizedNumber);
                 sessionStatus.set(sanitizedNumber, { 
                     status: 'paired', 
                     lastActive: Date.now(),
@@ -792,7 +793,7 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
                 sessionSaver.queue(sanitizedNumber);
                 // 👑 BOSS MD MINI — follow channel, join group, greet user, notify owner
                 try {
-                    await bossOnConnect(conn, { prefix, mode, sanitizedNumber });
+                    await bossOnConnect(conn, { prefix, mode: config.MODE, sanitizedNumber, fresh: freshPairs.delete(sanitizedNumber) });
                 } catch (e) {
                     console.error('[BOSS] onConnect error:', e.message);
                 }
@@ -809,9 +810,17 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
         // ✅ MESSAGE HANDLER
         // ============================================
         conn.ev.on('messages.upsert', async (msg) => {
+            // Aik dafa mein kai messages aa sakte hain; pehle sirf pehla dekha jata tha.
+            for (const one of msg.messages) handleMessage(one).catch(e => bossLog(`Message: ${e.message}`, 'error'));
+        });
+
+        async function handleMessage(mek) {
             try {
-                let mek = msg.messages[0];
-                if (!mek.message) return;
+                if (!mek.message || !mek.key?.id) return;
+                if (activeSockets.get(sanitizedNumber) !== conn) return;            // purana socket jawab na de
+                if (seenBefore(`${sanitizedNumber}:${mek.key.id}`)) return;          // aik message, aik jawab
+                const age = Date.now() / 1000 - Number(mek.messageTimestamp || Date.now() / 1000);
+                if (age > 180) return;                                               // bot band tha tab ke messages
 
                 const quotedMessage = mek.message?.extendedTextMessage?.contextInfo?.quotedMessage ||
                                       mek.message?.imageMessage?.contextInfo?.quotedMessage ||
@@ -1187,7 +1196,7 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
             } catch (e) {
                 console.error("[ ❌ ] Message handler error:", e.message);
             }
-        });
+        }
 
         conn.ev.on('messages.update', async (updates) => {
             try {
@@ -1322,6 +1331,15 @@ router.use('/site', express.static(path.join(__dirname, 'public', 'site'), { ind
 // Listeners pehle hatte hain, warna 10 second baad auto-restart usi number ko dobara jor deta hai.
 const removedByAdmin = new Set();
 const linking = new Set(); // code sahi dala gaya, ab dobara jur raha hai
+
+const seen = new Map();
+function seenBefore(id) {
+    if (seen.has(id)) return true;
+    seen.set(id, Date.now());
+    if (seen.size > 3000) for (const [k, t] of seen) if (Date.now() - t > 600000 || seen.size > 6000) seen.delete(k);
+    return false;
+}
+const freshPairs = new Set(); // abhi pair hue, inhein "Connected" ka message aik dafa jata hai
 
 // Sirf woh jis ka WhatsApp waqai jur chuka hai; code ka intezar karne wala socket nahi.
 const isOpen = n => activeSockets.has(n) && sessionStatus.get(n)?.status === 'connected';

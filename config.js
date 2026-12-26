@@ -16,6 +16,9 @@ try { if (fs.existsSync('.env')) require('dotenv').config({ path: '.env' }); } c
 // small helpers so string env vars like "true"/"false" stay simple strings
 const env = (k, d) => (process.env[k] !== undefined ? process.env[k] : d);
 
+// Aap ki pics assets/pics/ mein hain (lib/brand.js dekhein)
+const BOSS_PIC = require('path').join(__dirname, 'assets', 'pics', 'boss.jpg');
+
 module.exports = {
 
     // ═══════════════════════════════════════════
@@ -45,11 +48,11 @@ module.exports = {
     MODE:        env('MODE', env('WORK_TYPE', 'public')),
     WORK_TYPE:   env('WORK_TYPE', 'public'),
 
-    IMAGE_PATH:    env('IMAGE_PATH', 'https://files.catbox.moe/6a48t4.png'),
-    MENU_IMAGE_URL:env('MENU_IMAGE_URL', 'https://files.catbox.moe/6a48t4.png'),
-    PAIR_IMAGE:    env('PAIR_IMAGE', 'https://files.catbox.moe/6a48t4.png'),
-    WELCOME_IMAGE: env('WELCOME_IMAGE', 'https://files.catbox.moe/6a48t4.png'),
-    GOODBYE_IMAGE: env('GOODBYE_IMAGE', 'https://files.catbox.moe/6a48t4.png'),
+    IMAGE_PATH:    env('IMAGE_PATH', require('path').join(__dirname, 'assets', 'connect.jpg')),
+    MENU_IMAGE_URL:env('MENU_IMAGE_URL', BOSS_PIC),
+    PAIR_IMAGE:    env('PAIR_IMAGE', BOSS_PIC),
+    WELCOME_IMAGE: env('WELCOME_IMAGE', BOSS_PIC),
+    GOODBYE_IMAGE: env('GOODBYE_IMAGE', BOSS_PIC),
 
     // ═══════════════════════════════════════════
     //  📢 OWNER CHANNEL & GROUP  (auto follow + auto join on connect)

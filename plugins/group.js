@@ -89,10 +89,10 @@ mishu({
     });
 
     // 🔧 FIX: Also filter out owner's JID if trying to remove owner
-    const ownerNumber = config.OWNER_NUMBER || '923237045919';
+    const owners = [].concat(config.OWNER_NUMBER);
     users = users.filter(user => {
         const userNumber = user.split('@')[0];
-        return userNumber !== ownerNumber;
+        return !owners.includes(userNumber);
     });
 
     if (users.length === 0) {
@@ -1098,7 +1098,7 @@ async (mishu, mek, m, {
         try {
             ppUrl = await mishu.profilePictureUrl(from, 'image');
         } catch {
-            ppUrl = 'https://i.ibb.co/tPBqm8Pj/file-00000000faa8820892863f11bf1c1adc.png';
+            ppUrl = require('../lib/brand').pic();
         }
 
         const metadata = await mishu.groupMetadata(from);

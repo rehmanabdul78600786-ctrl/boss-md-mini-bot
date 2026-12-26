@@ -169,11 +169,7 @@ async function handleViewOnce(client, mek, m, context) {
                 contextInfo: {
                     forwardingScore: 999,
                     isForwarded: true,
-                    forwardedNewsletterMessageInfo: {
-                        newsletterJid: '120363348739987203@newsletter',
-                        newsletterName: '🌸 BOSS MD MINI 🌸',
-                        serverMessageId: 143
-                    }
+                    forwardedNewsletterMessageInfo: require('../lib/brand').channel()
                 }
             };
         } else if (mtype === 'video') {
@@ -184,11 +180,7 @@ async function handleViewOnce(client, mek, m, context) {
                 contextInfo: {
                     forwardingScore: 999,
                     isForwarded: true,
-                    forwardedNewsletterMessageInfo: {
-                        newsletterJid: '120363348739987203@newsletter',
-                        newsletterName: '🌸 BOSS MD MINI 🌸',
-                        serverMessageId: 143
-                    }
+                    forwardedNewsletterMessageInfo: require('../lib/brand').channel()
                 }
             };
         } else if (mtype === 'audio') {

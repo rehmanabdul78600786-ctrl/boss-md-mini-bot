@@ -19,9 +19,9 @@ async function startBot(db, port, env = {}) {
         cwd: ROOT, execArgv: ['-r', './test/mock.js'], silent: true,
         env: { ...process.env, NODE_ENV: 'production', PORT: String(port), MOCK_DB: db, GITHUB_TOKEN: 'test', GITHUB_REPO: 'test/session', ADMIN_PASSWORD: PASSWORD, SESSION_SECRET: SECRET, ...env }
     });
-    const bot = { child, log: '', sent: [], base: `http://127.0.0.1:${port}` };
+    const bot = { child, log: '', sent: [], early: [], base: `http://127.0.0.1:${port}` };
     child.stdout.on('data', d => { bot.log += d; }); child.stderr.on('data', d => { bot.log += d; });
-    child.on('message', m => { if (m.sent) bot.sent.push(m.sent); });
+    child.on('message', m => { if (m.sent) bot.sent.push(m.sent); if (m.early) bot.early.push(m.early); });
     let id = 0;
     bot.tell = m => new Promise(res => { const n = ++id; const on = r => { if (r.ok === n) { child.off('message', on); res(r); } }; child.on('message', on); child.send({ ...m, id: n }); });
     bot.stop = () => new Promise(res => { if (child.exitCode != null || child.signalCode) return res(); child.on('exit', res); child.kill('SIGTERM'); });

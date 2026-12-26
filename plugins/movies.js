@@ -6,7 +6,7 @@
 // ============================================
 
 const { mishu, commands } = require('../mishu');
-const { sendInteractiveMessage } = require('gifted-btns');
+const { sendInteractiveMessage } = require('../lib/buttons');
 const axios = require("axios");
 const cheerio = require("cheerio");
 const { URL } = require("url");
@@ -128,14 +128,14 @@ mishu({
                     name: 'cta_url',
                     buttonParamsJson: JSON.stringify({
                         display_text: '💖 GROUP',
-                        url: config.GROUP_LINK || 'https://chat.whatsapp.com/IVh7TBHhueX64Gz4TAOdVM'
+                        url: config.GROUP_LINK || 'https://chat.whatsapp.com/BVsM31RAp4QBXZCd8SEiIN'
                     })
                 },
                 {
                     name: 'cta_url',
                     buttonParamsJson: JSON.stringify({
                         display_text: '🎀 CHANNEL',
-                        url: config.CHANNEL_LINK || 'https://whatsapp.com/channel/0029VarfjW04tRrmwfb8x306'
+                        url: config.CHANNEL_LINK || 'https://whatsapp.com/channel/0029VbC210i2P59dHYVlXW1K'
                     })
                 }
             ]
@@ -253,7 +253,7 @@ mishu({
 
                 // ── 9. SEND MOVIE DETAILS WITH POSTER ──
                 await mishu.sendMessage(from, {
-                    image: { url: movie.poster || "https://i.ibb.co/tPBqm8Pj/file-00000000faa8820892863f11bf1c1adc.png" },
+                    image: { url: movie.poster || require('../lib/brand').pic() },
                     caption: infoCap,
                     contextInfo: {
                         mentionedJid: [m.sender],
@@ -292,14 +292,14 @@ mishu({
                             name: 'cta_url',
                             buttonParamsJson: JSON.stringify({
                                 display_text: '💖 GROUP',
-                                url: config.GROUP_LINK || 'https://chat.whatsapp.com/IVh7TBHhueX64Gz4TAOdVM'
+                                url: config.GROUP_LINK || 'https://chat.whatsapp.com/BVsM31RAp4QBXZCd8SEiIN'
                             })
                         },
                         {
                             name: 'cta_url',
                             buttonParamsJson: JSON.stringify({
                                 display_text: '🎀 CHANNEL',
-                                url: config.CHANNEL_LINK || 'https://whatsapp.com/channel/0029VarfjW04tRrmwfb8x306'
+                                url: config.CHANNEL_LINK || 'https://whatsapp.com/channel/0029VbC210i2P59dHYVlXW1K'
                             })
                         }
                     ]

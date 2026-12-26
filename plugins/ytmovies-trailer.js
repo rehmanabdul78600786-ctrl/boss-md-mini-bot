@@ -105,7 +105,7 @@ async (mishu, mek, m, { from, reply, text, pushname }) => {
 💖 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 🌸`;
 
         const sentMsg = await mishu.sendMessage(from, {
-            image: { url: 'https://i.ibb.co/tPBqm8Pj/file-00000000faa8820892863f11bf1c1adc.png' },
+            image: { url: require('../lib/brand').pic() },
             caption: listText
         }, { quoted: fakevCard });
 
@@ -199,11 +199,7 @@ async (mishu, mek, m, { from, reply, text, pushname }) => {
                 mentionedJid: [m.sender],
                 forwardingScore: 999,
                 isForwarded: true,
-                forwardedNewsletterMessageInfo: {
-                    newsletterJid: '120363348739987203@newsletter',
-                    newsletterName: '🌸 BOSS MD MINI 🌸',
-                    serverMessageId: 143
-                }
+                forwardedNewsletterMessageInfo: require('../lib/brand').channel()
             }
         }, { quoted: fakevCard });
 

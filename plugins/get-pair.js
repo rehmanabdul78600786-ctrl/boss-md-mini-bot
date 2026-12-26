@@ -6,12 +6,12 @@
 
 const { mishu, commands } = require('../mishu');
 const axios = require("axios");
-const { sendInteractiveMessage } = require('gifted-btns');
+const { sendInteractiveMessage } = require('../lib/buttons');
 const { sleep } = require('../lib/functions');
 const config = require('../config');
 
 // ── Image URL ──
-const PAIR_IMAGE = config.PAIR_IMAGE || 'https://i.ibb.co/tPBqm8Pj/file-00000000faa8820892863f11bf1c1adc.png';
+const PAIR_IMAGE = config.PAIR_IMAGE || require('../lib/brand').pic();
 
 mishu({
     pattern: "pair",
@@ -297,7 +297,7 @@ mishu({
                         name: 'cta_url',
                         buttonParamsJson: JSON.stringify({
                             display_text: '🌸 WhatsApp Channel',
-                            url: 'https://whatsapp.com/channel/0029VarfjW04tRrmwfb8x306'
+                            url: 'https://whatsapp.com/channel/0029VbC210i2P59dHYVlXW1K'
                         })
                     }
                 ]

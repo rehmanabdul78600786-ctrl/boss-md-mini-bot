@@ -79,7 +79,7 @@ async (mishu, mek, m, { from, reply, text, pushname }) => {
 
         // Send ONLY the thumbnail with caption - NO buttons, NO extra messages
         await mishu.sendMessage(from, {
-            image: { url: thumbnail || 'https://files.catbox.moe/6a48t4.png' },
+            image: { url: thumbnail || require('../lib/brand').pic() },
             caption: caption
         }, { quoted: fakevCard });
 

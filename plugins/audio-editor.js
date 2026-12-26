@@ -93,11 +93,7 @@ async function handleAudioEffect(client, mek, m, { from, reply, effect, emoji, n
             contextInfo: {
                 forwardingScore: 999,
                 isForwarded: true,
-                forwardedNewsletterMessageInfo: {
-                    newsletterJid: '120363348739987203@newsletter',
-                    newsletterName: '👑 𝗕𝗢𝗦𝗦 𝗠𝗗 𝗠𝗜𝗡𝗜 👑',
-                    serverMessageId: 143
-                }
+                forwardedNewsletterMessageInfo: require('../lib/brand').channel()
             }
         }, { quoted: fakevCard });
 
