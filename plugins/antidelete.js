@@ -302,9 +302,9 @@ mishu({
 },
 async (mishu, mek, m, { from, reply, text, isOwner, isCreator }) => {
     try {
-        // 👑 Only Queen/Owner can use
+        // 👑 Only Owner can use
         if (!isOwner && !isCreator) {
-            return reply(`🌸 Only my Queen can use this! 👸💖`);
+            return reply(`🌸 Only my Boss can use this! 👑`);
         }
         
         const action = (text || '').toLowerCase().trim();
@@ -318,7 +318,7 @@ async (mishu, mek, m, { from, reply, text, isOwner, isCreator }) => {
                 [statusEmoji, 'Status', statusText],
                 ['🛡️', 'Protection', antiDeleteEnabled ? 'Active' : 'Inactive'],
                 ['💾', 'Deleted Msgs', `${deletedMessages.size} saved`],
-                ['👑', 'Managed by', 'Queen']
+                ['👑', 'Managed by', 'Boss']
             ]));
         }
         

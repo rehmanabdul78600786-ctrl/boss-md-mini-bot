@@ -137,7 +137,7 @@ mishu({
 }, async (mishu, mek, m, { from, args, reply, isAdmins, isOwner, isCreator }) => {
     try {
         if (!isAdmins && !isOwner && !isCreator) {
-            return reply(`🌸 Only admins and Queen can use this! 👸💖`);
+            return reply(`🌸 Only admins and Boss can use this! 👑`);
         }
 
         const sub = (args[0] || '').toLowerCase();

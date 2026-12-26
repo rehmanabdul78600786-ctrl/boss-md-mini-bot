@@ -9,14 +9,14 @@ const { mishu } = require('../mishu');
 mishu({
     pattern: "jid",
     alias: ["id", "chatid", "gjid"],
-    desc: "🌸 Get full JID of current chat (Queen Only)",
+    desc: "🌸 Get full JID of current chat (Boss Only)",
     category: "owner",
     react: "🌸",
     filename: __filename
 }, async (mishu, mek, m, { from, isGroup, isOwner, isCreator, reply, sender }) => {
     try {
         if (!isOwner && !isCreator) {
-            return reply(`🌸 Only my Queen can use this! 👸💖`);
+            return reply(`🌸 Only my Boss can use this! 👑`);
         }
 
         if (isGroup) {

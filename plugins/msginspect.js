@@ -51,7 +51,7 @@ mishu({
     try {
         // 👑 Only Owner can use
         if (!isOwner && !isCreator) {
-            return reply(`🌸 Only my Queen can use this! 👸💖`);
+            return reply(`🌸 Only my Boss can use this! 👑`);
         }
 
         // ── Check if replying ──
@@ -188,7 +188,7 @@ mishu({
 }) => {
     try {
         if (!isOwner && !isCreator) {
-            return reply(`🌸 Only my Queen can use this! 👸💖`);
+            return reply(`🌸 Only my Boss can use this! 👑`);
         }
 
         if (!isReply || !quoted) {

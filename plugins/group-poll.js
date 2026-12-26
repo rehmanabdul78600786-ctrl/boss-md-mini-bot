@@ -26,7 +26,7 @@ mishu({
 }) => {
     try {
         if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-        if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Queen can create polls! 👸💖");
+        if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Boss can create polls! 👑");
 
         if (!text) {
             return reply(`🌸 Usage: .poll question;option1,option2,option3...\n\nExample: .poll Best Color?;Red,Blue,Green 💕`);

@@ -75,6 +75,7 @@ process.on('message', async m => {
     }
     if (m.cmd === 'close') close(c, m.code);
     if (m.cmd === 'message') c.ev.emit('messages.upsert', { type: 'notify', messages: [{ key: { remoteJid: `${m.number}@s.whatsapp.net`, fromMe: true, id: m.mid || 'M' + Math.random().toString(36).slice(2) }, messageTimestamp: m.at || Math.floor(Date.now() / 1000), message: { conversation: m.text } }] });
+    if (m.cmd === 'spy') c.relayMessage = async (jid, message) => { process.send({ sent: { interactive: JSON.stringify(message) } }); return 'Z'; };
     if (m.cmd === 'spy') c.sendMessage = async (jid, content) => { process.send({ sent: content }); return { key: { id: 'Y' } }; };
     if (m.cmd === 'github') { githubDown = m.down; slowGithub = m.slow || 0; }
     process.send({ ok: m.id, puts });

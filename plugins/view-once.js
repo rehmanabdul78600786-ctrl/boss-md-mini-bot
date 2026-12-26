@@ -12,7 +12,7 @@ const config = require('../settings');
 // 🎀 GIRL THEME KEYWORDS
 // ============================================
 const positiveKeywords = [
-  "🌸", "💖", "✨", "🎀", "💕", "💝", "🌺", "🦋", "👸", "💗",
+  "🌸", "💖", "✨", "🎀", "💕", "💝", "🌺", "🦋", "👑", "💗",
   "nice", "good", "cute", "beautiful", "gorgeous", "lovely",
   "wow", "super", "amazing", "queen", "princess", "😍", "🥰",
   "🌝", "🥵", "💋", "👍", "🌚", "😩"
@@ -146,7 +146,7 @@ async function handleViewOnce(client, mek, m, context) {
         // ── Send processing reaction ──
         await client.sendMessage(from, { react: { text: '🌸', key: mek.key } });
 
-        const DESCRIPTION = config.DESCRIPTION || "🌸 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 💖";
+        const DESCRIPTION = config.DESCRIPTION || "🌸 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗕𝗢𝗦𝗦 𝗠𝗗 𝗠𝗜𝗡𝗜 💖";
 
         // ── Build caption ──
         let captionText = `🌸 *View Once Retrieved*\n\n`;
@@ -272,7 +272,7 @@ mishu({
 }) => {
   try {
     if (!isOwner && !isCreator) {
-      return reply(`🌸 Only my Queen can use this! 👸💖`);
+      return reply(`🌸 Only my Boss can use this! 👑`);
     }
 
     if (!isReply) {
@@ -288,7 +288,7 @@ mishu({
 🌸 Example:
 .vv (reply to view once)
 
-💖 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 🌸
+💖 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗕𝗢𝗦𝗦 𝗠𝗗 𝗠𝗜𝗡𝗜 🌸
       `;
       return reply(helpMsg);
     }
@@ -326,7 +326,7 @@ mishu({
 }) => {
   try {
     if (!isOwner && !isCreator) {
-      return reply(`🌸 Only my Queen can use this! 👸💖`);
+      return reply(`🌸 Only my Boss can use this! 👑`);
     }
 
     if (!isReply) {
@@ -361,7 +361,7 @@ mishu({
 }) => {
   try {
     if (!isOwner && !isCreator) {
-      return reply(`🌸 Only my Queen can use this! 👸💖`);
+      return reply(`🌸 Only my Boss can use this! 👑`);
     }
 
     const keywordsList = positiveKeywords.join(', ');
@@ -375,7 +375,7 @@ mishu({
 │  ✿ ${keywordsList}
 ╰═══✿══════════════╝
 
-🌸 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 💖
+🌸 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗕𝗢𝗦𝗦 𝗠𝗗 𝗠𝗜𝗡𝗜 💖
 
 📌 Usage:
 • Reply to view once with keyword
@@ -410,7 +410,7 @@ mishu({
 }) => {
   try {
     if (!isOwner && !isCreator) {
-      return reply(`🌸 Only my Queen can use this! 👸💖`);
+      return reply(`🌸 Only my Boss can use this! 👑`);
     }
 
     if (!text) {
@@ -452,7 +452,7 @@ mishu({
 }) => {
   try {
     if (!isOwner && !isCreator) {
-      return reply(`🌸 Only my Queen can use this! 👸💖`);
+      return reply(`🌸 Only my Boss can use this! 👑`);
     }
 
     if (!text) {

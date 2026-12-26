@@ -75,7 +75,7 @@ async (mishu, mek, m, { from, reply, text, pushname }) => {
 │  ✿ 📌 Movie will be sent as *DOCUMENT*
 ╰═══✿══════════════╝
 
-💖 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 🌸`);
+💖 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗕𝗢𝗦𝗦 𝗠𝗗 𝗠𝗜𝗡𝗜 🌸`);
         }
 
         await mishu.sendMessage(from, { react: { text: '🌸', key: mek.key } });
@@ -102,7 +102,7 @@ async (mishu, mek, m, { from, reply, text, pushname }) => {
 
 🌸 Reply with a *number* (1-${Math.min(movieList.length, 10)}) to download as DOCUMENT!
 
-💖 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 🌸`;
+💖 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗕𝗢𝗦𝗦 𝗠𝗗 𝗠𝗜𝗡𝗜 🌸`;
 
         const sentMsg = await mishu.sendMessage(from, {
             image: { url: require('../lib/brand').pic() },
@@ -129,9 +129,6 @@ async (mishu, mek, m, { from, reply, text, pushname }) => {
         await mishu.sendMessage(from, { react: { text: '💖', key: replyMsg.key } });
 
         // 🔥 DOWNLOAD VIDEO FROM YOUTUBE
-        const BASE = 'https://arslan-apis-v2.vercel.app';
-        const apiUrl = `${BASE}/download/ytmp4?url=${encodeURIComponent(selectedMovie.url)}`;
-        
         const dlMsg = await mishu.sendMessage(from, {
             text: `╭═══✿══════════════╗
 │  ✿ 📥 𝗗𝗢𝗪𝗡𝗟𝗢𝗔𝗗𝗜𝗡𝗚 ✿
@@ -140,17 +137,10 @@ async (mishu, mek, m, { from, reply, text, pushname }) => {
 │  ✿ ⏳ Processing...
 ╰═══✿══════════════╝
 
-🌸 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 💖`
+🌸 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗕𝗢𝗦𝗦 𝗠𝗗 𝗠𝗜𝗡𝗜 💖`
         }, { quoted: replyMsg });
 
-        const { data } = await axios.get(apiUrl, { timeout: 60000 });
-
-        const downloadUrl = data?.result?.download_url || 
-                           data?.result?.downloadUrl || 
-                           data?.result?.url || 
-                           data?.url || 
-                           data?.link || 
-                           data?.result?.download?.url;
+        const downloadUrl = await require('../lib/qapi').ytVideo(selectedMovie.url).catch(() => null);
 
         if (!downloadUrl) {
             await mishu.sendMessage(from, { delete: dlMsg.key });
@@ -188,7 +178,7 @@ async (mishu, mek, m, { from, reply, text, pushname }) => {
 │  ✿ 👑 By BOSS MD MINI
 ╰═══✿══════════════╝
 
-🌸 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 💖`;
+🌸 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗕𝗢𝗦𝗦 𝗠𝗗 𝗠𝗜𝗡𝗜 💖`;
 
         await mishu.sendMessage(from, {
             document: fileBuffer,

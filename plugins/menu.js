@@ -1,7 +1,9 @@
 // Menu: list hamesha bot ki asli commands se banti hai, is liye koi command jhooti ya bhooli hui nahi hoti.
 const { mishu, commands } = require('../mishu');
 const config = require('../config');
+const path = require('path');
 const { pic } = require('../lib/brand');
+const { sendInteractiveMessage } = require('../lib/buttons');
 
 const GROUPS = [
     ['download', '📥', 'Downloads', ['download', 'music']],
@@ -30,22 +32,36 @@ function uptime() {
 const box = (title, lines) => `╭━━〔 ${title} 〕━━⬣\n${lines.map(l => `┃ ${l}`).join('\n')}\n╰━━━━━━━━━━━━━⬣`;
 const foot = () => `> 👑 *${config.BOT_NAME}* by ${config.OWNER_NAME}`;
 
+const hour = () => Number(new Date().toLocaleString('en-US', { timeZone: 'Asia/Karachi', hour: 'numeric', hour12: false })) % 24;
+const greet = () => { const h = hour(); return h < 5 ? 'Shab bakhair' : h < 12 ? 'Subah bakhair' : h < 17 ? 'Assalam o Alaikum' : h < 20 ? 'Shaam bakhair' : 'Shab bakhair'; };
+
 function home(name) {
     const time = new Date().toLocaleTimeString('en-PK', { timeZone: 'Asia/Karachi', hour: 'numeric', minute: '2-digit' });
     return [
-        box(`👑 ${config.BOT_NAME}`, [`👤 ${name}`, `⚡ ${total()} commands`, `⏱️ Chal raha hai: ${uptime()}`, `🕒 ${time}`]),
-        box('📂 MENU', GROUPS.map(g => `${g[1]} ${P()}menu ${g[0]} (${listOf(g).length})`)),
-        `Sab aik sath: *${P()}menu all*\nMisaal: *${P()}audio Atif Aslam*`,
-        `📢 ${config.CHANNEL_LINK}\n👥 ${config.GROUP_LINK}`, foot()
+        `${greet()}, *${name}* 👑`,
+        box(`👑 ${config.BOT_NAME}`, [`⚡ *Commands:* ${total()}`, `⏱️ *Uptime:* ${uptime()}`, `🕒 *Waqt:* ${time}`, `🤴 *Owner:* ${config.OWNER_NAME}`]),
+        `🎵 *${P()}song* Atif Aslam\n🎬 *${P()}video* funny cat\n📜 *${P()}menu all* sari commands aik sath`
     ].join('\n\n');
 }
+const row = x => { const n = listOf(x); return { title: `${x[1]} ${x[2]}`, description: `${n.length} commands: ${n.slice(0, 3).map(c => P() + c).join(', ')}`, id: `${x[0]}menu` }; };
+const pickList = title => ({ name: 'single_select', buttonParamsJson: JSON.stringify({ title, sections: [{ title: 'Category chunein', rows: GROUPS.map(row) }] }) });
+const link = (display_text, url) => ({ name: 'cta_url', buttonParamsJson: JSON.stringify({ display_text, url }) });
 const section = g => box(`${g[1]} ${g[2]}`, listOf(g).map(c => P() + c));
+const footer = () => `${config.BOT_NAME} by ${config.OWNER_NAME}`;
 
 async function show(conn, mek, { from, pushname }, want) {
+    if (want === 'all') return conn.sendMessage(from, { image: { url: pic() }, caption: [...GROUPS.map(section), foot()].join('\n\n') }, { quoted: mek });
     const g = GROUPS.find(x => x[0] === want || x[2].toLowerCase() === want || x[3].includes(want));
-    const caption = want === 'all' ? [...GROUPS.map(section), foot()].join('\n\n') : g ? [section(g), foot()].join('\n\n') : home(pushname || 'Boss');
-    try { await conn.sendMessage(from, { image: { url: pic() }, caption }, { quoted: mek }); }
-    catch (e) { await conn.sendMessage(from, { text: caption }, { quoted: mek }); }
+    if (g) {
+        return sendInteractiveMessage(conn, from, {
+            image: { url: path.join(__dirname, '..', 'assets', 'menu', `${g[0]}.jpg`) }, text: section(g), footer: footer(),
+            interactiveButtons: [pickList('📂 Doosri category')]
+        }, { quoted: mek });
+    }
+    return sendInteractiveMessage(conn, from, {
+        image: { url: pic() }, text: home(pushname || 'Boss'), footer: footer(),
+        interactiveButtons: [pickList('📂 Menu kholein'), link('📢 Channel', config.CHANNEL_LINK), link('👥 Group', config.GROUP_LINK), link('👑 Owner', `https://wa.me/${[].concat(config.OWNER_NUMBER)[0]}`)]
+    }, { quoted: mek });
 }
 mishu({
     pattern: 'menu', alias: ['help', 'cmds', 'commands', 'list', 'listmenu', 'menu2', 'qmenu', 'start'],

@@ -122,10 +122,10 @@ async (mishu, mek, m, { from, reply, text, isGroup, sender, args, pushname, isRe
 │  ✿━━━━━━━━━━━━━━━✿
 ${displayName && displayName !== 'Unknown' ? `│  ✿ 👤 *Name:* ${displayName}` : ''}
 ${displayNumber ? `│  ✿ 📱 *Number:* ${displayNumber}` : ''}
-│  ✿ 👑 Saved by Queen
+│  ✿ 👑 Saved by Boss
 ╰═══✿══════════════╝
 
-🌸 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 💖`;
+🌸 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗕𝗢𝗦𝗦 𝗠𝗗 𝗠𝗜𝗡𝗜 💖`;
 
         // ── Send PP ──
         await mishu.sendMessage(from, {
@@ -203,10 +203,10 @@ async (mishu, mek, m, { from, reply, isGroup, groupName, participants, isOwner }
 │  ✿━━━━━━━━━━━━━━━✿
 │  ✿ 👥 ${groupName || 'Group'}
 │  ✿ 📸 ${count}/${total} members
-│  ✿ 👑 Saved by Queen
+│  ✿ 👑 Saved by Boss
 ╰═══✿══════════════╝
 
-🌸 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 💖`;
+🌸 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗕𝗢𝗦𝗦 𝗠𝗗 𝗠𝗜𝗡𝗜 💖`;
 
         const ppText = `🌸 GROUP PPs - ${groupName || 'Group'}\n\n${ppList}`;
         
@@ -241,7 +241,7 @@ mishu({
 async (mishu, mek, m, { from, reply, text, sender, isOwner, isCreator, isReply, quoted }) => {
     try {
         if (!isOwner && !isCreator) {
-            return reply(`🌸 Only my Queen can use this! 👸💖`);
+            return reply(`🌸 Only my Boss can use this! 👑`);
         }
 
         let target = sender;
@@ -280,7 +280,7 @@ async (mishu, mek, m, { from, reply, text, sender, isOwner, isCreator, isReply, 
 │  ✿ 👑 By Boss MD Mini
 ╰═══✿══════════════╝
 
-🌸 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 💖`;
+🌸 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗕𝗢𝗦𝗦 𝗠𝗗 𝗠𝗜𝗡𝗜 💖`;
 
         await mishu.sendMessage(from, {
             image: { url: ppUrl },

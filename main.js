@@ -56,7 +56,7 @@ const {
 } = require('./lib/autoReactVote');
 
 // ============================================
-// 🌸 BOSS-QUEEN-MINI MAIN.JS
+// 🌸 BOSS-MD-MINI MAIN.JS
 // 👑 Developer: ᴀʙᴅᴜʟ ʀᴇʜᴍᴀɴ
 // ============================================
 

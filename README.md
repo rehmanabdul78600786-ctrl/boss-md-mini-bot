@@ -4,7 +4,7 @@
 
 <h1>BOSS MD MINI</h1>
 
-**WhatsApp ka tez multi-device bot: 214 commands, apni pairing site aur live admin dashboard.**
+**WhatsApp ka tez multi-device bot: 177 commands, apni pairing site aur live admin dashboard.**
 
 <a href="https://render.com/deploy?repo=https://github.com/rehmanabdul78600786-ctrl/boss-md-mini-bot"><img src="https://img.shields.io/badge/Deploy_to_Render-e0ae55?style=for-the-badge&logo=render&logoColor=black" alt="Deploy to Render"></a>
 <a href="https://whatsapp.com/channel/0029VbC210i2P59dHYVlXW1K"><img src="https://img.shields.io/badge/WhatsApp_Channel-0f7a4a?style=for-the-badge&logo=whatsapp&logoColor=white" alt="WhatsApp Channel"></a>
@@ -93,9 +93,9 @@ Poori list ke liye WhatsApp par `.menu` likhein. Chand mashhoor:
 
 | Kaam | Commands |
 |---|---|
-| Downloads | `.audio` `.video` `.tiktok` `.fb` `.igdl` `.spotify` `.apk` `.mediafire` |
+| Downloads | `.song` `.video` `.tiktok` `.fb` `.ig` `.spotify` `.apk` `.mediafire` |
 | Group | `.tagall` `.kick` `.promote` `.mute` `.antilink` `.antibad` `.poll` |
-| AI | `.ai` `.openai` `.deepseek` `.aimusic` |
+| AI | `.ai` `.gemini` `.deepseek` `.aimusic` |
 | Audio asar | `.bass` `.robot` `.nightcore` `.slow` `.reverse` `.deep` |
 | Tools | `.weather` `.pray` `.qr` `.trt` `.wiki` `.ss` `.tourl` |
 | Mazay | `.ship` `.truth` `.dare` `.8ball` `.joke` `.meme` |
@@ -111,6 +111,8 @@ Poori list ke liye WhatsApp par `.menu` likhein. Chand mashhoor:
 | `ALLOWED_ORIGINS` | khali | doosri site se pairing |
 
 Pairing page ka code `web/` mein hai aur `public/site/` mein bana hua hai (three, gsap aur libphonenumber-js ke sath esbuild se).
+
+Pics badalni hon: "Connected" message ki `assets/connect.jpg`, menu ki `assets/pics/` (zyada daalein to bari bari lagti hain), categories ki `assets/menu/`.
 
 Baqi sab [`config.js`](config.js) mein. Test: `npm test` (GitHub aur WhatsApp naqli hote hain).
 

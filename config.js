@@ -17,7 +17,7 @@ try { if (fs.existsSync('.env')) require('dotenv').config({ path: '.env' }); } c
 const env = (k, d) => (process.env[k] !== undefined ? process.env[k] : d);
 
 // Aap ki pics assets/pics/ mein hain (lib/brand.js dekhein)
-const BOSS_PIC = require('path').join(__dirname, 'assets', 'pics', 'boss.jpg');
+const BOSS_PIC = require('path').join(__dirname, 'assets', 'pics', 'menu.jpg');
 
 module.exports = {
 

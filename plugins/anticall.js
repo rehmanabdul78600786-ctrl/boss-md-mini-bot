@@ -1,5 +1,5 @@
 // ============================================
-// 🌸 BOSS-QUEEN-MINI ANTI-CALL
+// 🌸 BOSS-MD-MINI ANTI-CALL
 // 👑 Developer: ᴀʙᴅᴜʟ ʀᴇʜᴍᴀɴ
 // 🔥 Enable/Disable auto call rejection
 // ============================================
@@ -23,7 +23,7 @@ mishu({
     try {
         // ── Only Owner ──
         if (!isOwner && !isCreator) {
-            return reply(`🌸 Only my Queen can use this! 👸💖`);
+            return reply(`🌸 Only my Boss can use this! 👑`);
         }
 
         const status = args[0]?.toLowerCase();

@@ -66,7 +66,7 @@ mishu({
 }) => {
   try {
     if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-    if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Queen can use this! 👸💖");
+    if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Boss can use this! 👑");
     if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
 
     let users = getTargetUsers(mek, m, mentionedJid);
@@ -149,7 +149,7 @@ mishu({
 }) => {
   try {
     if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-    if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Queen can use this! 👸💖");
+    if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Boss can use this! 👑");
     if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
 
     let users = getTargetUsers(mek, m, mentionedJid);
@@ -209,7 +209,7 @@ mishu({
 }) => {
   try {
     if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-    if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Queen can use this! 👸💖");
+    if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Boss can use this! 👑");
     if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
 
     let users = getTargetUsers(mek, m, mentionedJid);
@@ -265,7 +265,7 @@ mishu({
 }) => {
   try {
     if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-    if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Queen can use this! 👸💖");
+    if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Boss can use this! 👑");
 
     try {
       const groupMetadata = await mishu.groupMetadata(from);
@@ -319,7 +319,7 @@ mishu({
 }) => {
   try {
     if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-    if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Queen can use this! 👸💖");
+    if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Boss can use this! 👑");
     if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
 
     let users = getTargetUsers(mek, m, mentionedJid);
@@ -461,13 +461,13 @@ mishu({
 │  ✿ 👑 𝗔𝗗𝗠𝗜𝗡 𝗦𝗧𝗔𝗧𝗨𝗦 ✿
 │  ✿━━━━━━━━━━━━━━━✿
 │  ✿ 👤 You: @${sender.split('@')[0]}
-│  ✿ 👑 Queen: ${isCreator ? '✅ YES' : '❌ NO'}
+│  ✿ 👑 Boss: ${isCreator ? '✅ YES' : '❌ NO'}
 │  ✿ 👥 Members: ${participants?.length || 'N/A'}
 │  ✿ 🤖 Bot Admin: ${isBotAdmins ? '✅ YES' : '❌ NO'}
 │  ✿ 👤 You Admin: ${isAdmins ? '✅ YES' : '❌ NO'}
 ╰═══✿══════════════╝
 
-🌸 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 💖`;
+🌸 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗕𝗢𝗦𝗦 𝗠𝗗 𝗠𝗜𝗡𝗜 💖`;
 
     await mishu.sendMessage(from, {
       text: message,
@@ -503,7 +503,7 @@ async (mishu, mek, m, {
 }) => {
     try {
         if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-        if (!isOwner && !isCreator) return reply("🌸 Only my Queen can use this! 👸💖");
+        if (!isOwner && !isCreator) return reply("🌸 Only my Boss can use this! 👑");
         if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
 
         const allParticipants = groupMetadata.participants || [];
@@ -557,7 +557,7 @@ async (mishu, mek, m, {
 }) => {
     try {
         if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-        if (!isOwner && !isCreator) return reply("🌸 Only my Queen can use this! 👸💖");
+        if (!isOwner && !isCreator) return reply("🌸 Only my Boss can use this! 👑");
         if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
 
         const botOwner = mishu.user.id.split(":")[0];
@@ -616,7 +616,7 @@ async (mishu, mek, m, {
 }) => {
     try {
         if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-        if (!isOwner && !isCreator) return reply("🌸 Only my Queen can use this! 👸💖");
+        if (!isOwner && !isCreator) return reply("🌸 Only my Boss can use this! 👑");
         if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
 
         const botOwner = mishu.user.id.split(":")[0];
@@ -677,7 +677,7 @@ async (mishu, mek, m, {
 }) => {
     try {
         if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-        if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Queen can use this! 👸💖");
+        if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Boss can use this! 👑");
         if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
 
         await mishu.groupRevokeInvite(from);
@@ -712,7 +712,7 @@ async (mishu, mek, m, {
 }) => {
     try {
         if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-        if (!isOwner && !isCreator) return reply("🌸 Only my Queen can use this! 👸💖");
+        if (!isOwner && !isCreator) return reply("🌸 Only my Boss can use this! 👑");
         if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
 
         if (!q) return reply("🌸 Please provide a country code.\nExample: .out 92 💕");
@@ -762,7 +762,7 @@ mishu({
 }) => {
     try {
         if (!isOwner && !isCreator) {
-            return reply(`🌸 Only my Queen can use this! 👸💖`);
+            return reply(`🌸 Only my Boss can use this! 👑`);
         }
 
         if (!text) {
@@ -818,7 +818,7 @@ async (mishu, mek, m, {
 }) => {
     try {
         if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-        if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Queen can use this! 👸💖");
+        if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Boss can use this! 👑");
         if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
 
         await mishu.groupSettingUpdate(from, "announcement");
@@ -857,7 +857,7 @@ async (mishu, mek, m, {
 }) => {
     try {
         if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-        if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Queen can use this! 👸💖");
+        if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Boss can use this! 👑");
         if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
 
         await mishu.groupSettingUpdate(from, "not_announcement");
@@ -896,7 +896,7 @@ async (mishu, mek, m, {
 }) => {
     try {
         if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-        if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Queen can use this! 👸💖");
+        if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Boss can use this! 👑");
         if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
 
         await mishu.groupSettingUpdate(from, "locked");
@@ -930,7 +930,7 @@ async (mishu, mek, m, {
 }) => {
     try {
         if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-        if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Queen can use this! 👸💖");
+        if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Boss can use this! 👑");
         if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
 
         await mishu.groupSettingUpdate(from, "unlocked");
@@ -963,7 +963,7 @@ mishu({
 }) => {
     try {
         if (!isGroup) return reply("🌸 This feature is only for groups! 💕");
-        if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Queen can use this! 👸💖");
+        if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Boss can use this! 👑");
         if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
 
         const inviteCode = await mishu.groupInviteCode(from);
@@ -1002,7 +1002,7 @@ async (mishu, mek, m, {
         }
 
         if (!isOwner && !isCreator) {
-            return reply(`🌸 Only my Queen can use this! 👸💖`);
+            return reply(`🌸 Only my Boss can use this! 👑`);
         }
 
         await reply("👋 Leaving group...\n🌸 Goodbye everyone! 💖");
@@ -1036,7 +1036,7 @@ mishu({
     try {
         // Only allow the creator/owner to use the command
         if (!isOwner && !isCreator) {
-            return reply(`🌸 Only my Queen can use this! 👸💖`);
+            return reply(`🌸 Only my Boss can use this! 👑`);
         }
 
         // If there's no input, check if the message is a reply with a link
@@ -1091,7 +1091,7 @@ async (mishu, mek, m, {
 }) => {
     try {
         if (!isGroup) return reply(`🌸 This command only works in groups! 💕`);
-        if (!isAdmins && !isOwner && !isCreator) return reply(`🌸 Only admins and Queen can use this! 👸💖`);
+        if (!isAdmins && !isOwner && !isCreator) return reply(`🌸 Only admins and Boss can use this! 👑`);
         if (!isBotAdmins) return reply(`🌸 I need admin rights to fetch group details! 💕`);
 
         let ppUrl;
@@ -1120,7 +1120,7 @@ async (mishu, mek, m, {
 ${groupAdmins.map(v => `│  ✿ 👤 @${v.id.split('@')[0]}`).join('\n')}
 ╰═══✿══════════════╝
 
-🌸 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗠𝗜𝗦𝗛𝗨 𝗤𝗨𝗘𝗘𝗡 💖`;
+🌸 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗕𝗢𝗦𝗦 𝗠𝗗 𝗠𝗜𝗡𝗜 💖`;
 
         await mishu.sendMessage(from, {
             image: { url: ppUrl },
@@ -1158,7 +1158,7 @@ async (mishu, mek, m, {
 }) => {
     try {
         if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-        if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Queen can use this! 👸💖");
+        if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Boss can use this! 👑");
         if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
         if (!q) return reply("🌸 Please provide a new group name! 💕");
 
@@ -1194,7 +1194,7 @@ async (mishu, mek, m, {
 }) => {
     try {
         if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-        if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Queen can use this! 👸💖");
+        if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Boss can use this! 👑");
         if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
         if (!q) return reply("🌸 Please provide a new group description! 💕");
 
@@ -1235,7 +1235,7 @@ async (mishu, mek, m, {
         }
         if (!isAdmins && !isOwner && !isCreator) {
             await mishu.sendMessage(from, { react: { text: '❌', key: m.key } });
-            return reply("🌸 Only admins and Queen can use this! 👸💖");
+            return reply("🌸 Only admins and Boss can use this! 👑");
         }
         if (!isBotAdmins) {
             await mishu.sendMessage(from, { react: { text: '❌', key: m.key } });
@@ -1291,7 +1291,7 @@ async (mishu, mek, m, {
         }
         if (!isAdmins && !isOwner && !isCreator) {
             await mishu.sendMessage(from, { react: { text: '❌', key: m.key } });
-            return reply("🌸 Only admins and Queen can use this! 👸💖");
+            return reply("🌸 Only admins and Boss can use this! 👑");
         }
         if (!isBotAdmins) {
             await mishu.sendMessage(from, { react: { text: '❌', key: m.key } });
@@ -1345,7 +1345,7 @@ async (mishu, mek, m, {
         }
         if (!isAdmins && !isOwner && !isCreator) {
             await mishu.sendMessage(from, { react: { text: '❌', key: m.key } });
-            return reply("🌸 Only admins and Queen can use this! 👸💖");
+            return reply("🌸 Only admins and Boss can use this! 👑");
         }
         if (!isBotAdmins) {
             await mishu.sendMessage(from, { react: { text: '❌', key: m.key } });
@@ -1393,7 +1393,7 @@ async (mishu, mek, m, {
 }) => {
     try {
         if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-        if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Queen can use this! 👸💖");
+        if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Boss can use this! 👑");
         if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
 
         await mishu.groupSettingUpdate(from, "unlocked");

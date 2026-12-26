@@ -42,7 +42,7 @@ mishu({
     filename: __filename
 }, async (mishu, mek, m, { from, q, isOwner, isCreator, reply }) => {
     try {
-        if (!isOwner && !isCreator) return reply(`🌸 Only my Queen can use this! 👸💖`);
+        if (!isOwner && !isCreator) return reply(`🌸 Only my Boss can use this! 👑`);
 
         if (!q) return reply(`🌸 Usage: .chr https://whatsapp.com/channel/xxxxx/yyyy hello 💕`);
 
