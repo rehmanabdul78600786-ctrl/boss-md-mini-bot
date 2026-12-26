@@ -5,7 +5,7 @@ const { mishu } = require('../mishu');
 const config = require('../config');
 const { bold, top, sign, LINE } = require('../lib/design');
 const { funPic } = require('../lib/brand');
-const { face, bossCard, wantedPoster, groupPoster } = require('../lib/card');
+const { face, bossCard, wantedPoster, groupPoster } = require('../lib/card'); // tasveer wali library sirf card bante waqt load hoti hai
 
 const P = config.PREFIX || '.';
 const wait = ms => new Promise(r => setTimeout(r, ms));

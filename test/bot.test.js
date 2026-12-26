@@ -211,12 +211,16 @@ test('jurne par user ko uski pic ke sath message, owner ko khabar, aur restart p
 test('gaana, video, reel, AI: pehla server band ho to agla chalta hai, sab band hon to saaf paigham', async t => {
     const http = require('http'), hits = [];
     let alive = true;
-    // Doosre bot ka cover laga hua gaana, bilkul jaisa Boss ko mila tha
-    const dirty = require('node-id3').write({ title: 'ArslanMD', artist: 'ArslanMD' }, Buffer.concat([Buffer.from([0xff, 0xfb, 0x90, 0]), Buffer.alloc(4000)]));
+    // Asli mp3 files: sahi gaana 40 second ka, ghalat gaana 90 second ka
+    const { execFileSync } = require('child_process'), tone = (sec, f = 'mp3', x = []) => execFileSync(require('@ffmpeg-installer/ffmpeg').path, ['-v', 'quiet', '-f', 'lavfi', '-i', `sine=440:d=${sec}`, '-b:a', '64k', ...x, '-f', f, 'pipe:1'], { maxBuffer: 1e8 });
+    const dirty = require('node-id3').write({ title: 'ArslanMD', artist: 'ArslanMD' }, tone(40)), wrong = tone(90), webm = tone(40, 'webm', ['-c:a', 'libopus']);
+    const here = p => `http://127.0.0.1:${api.address().port}${p}`;
+    const list = [{ title: 'Pasoori Slowed Reverb', videoId: 'aaaaaaaaaaa', seconds: 40, views: 9, author: 'x' }, { title: 'Pasoori | Ali Sethi x Shae Gill', videoId: 'bbbbbbbbbbb', seconds: 40, views: 1000000, author: 'Coke Studio' }];
     const api = http.createServer((q, r) => {
         const u = new URL(q.url, 'http://x'); hits.push(u.pathname);
-        if (u.pathname === '/a.mp3') { r.writeHead(200, { 'content-type': 'audio/mpeg' }); return r.end(dirty); }
-        const ok = { '/downloader/ytmp3v1': { result: { downloadUrl: `http://127.0.0.1:${api.address().port}/a.mp3` } }, '/downloader/ytmp4v1': { result: { url: 'https://cdn.example/v.mp4' } }, '/downloader/igdlv2': { result: { media: [{ type: 'video', url: 'https://cdn.example/r.mp4' }, { type: 'image', url: 'https://cdn.example/p.jpg' }] } }, '/ai/gemini': { result: { response: 'Karachi' } } }[u.pathname];
+        const file = { '/a.mp3': dirty, '/wrong.mp3': wrong, '/a.webm': webm, '/page': '<html>limit</html>' }[u.pathname]; if (file) return r.end(file);
+        const id = (u.searchParams.get('url') || '').slice(-11);
+        const ok = { '/search/youtube': { results: list }, '/downloader/ytmp3': { result: { downloadUrl: here(id === 'bbbbbbbbbbb' ? '/wrong.mp3' : '/page') } }, '/media/ytmp3': { downloadUrl: id === 'bbbbbbbbbbb' ? here('/a.webm') : '' }, '/downloader/ytmp3v1': { result: { downloadUrl: `http://127.0.0.1:${api.address().port}/a.mp3` } }, '/downloader/ytmp4v1': { result: { url: 'https://cdn.example/v.mp4' } }, '/downloader/igdlv2': { result: { media: [{ type: 'video', url: 'https://cdn.example/r.mp4' }, { type: 'image', url: 'https://cdn.example/p.jpg' }] } }, '/ai/gemini': { result: { response: 'Karachi' } } }[u.pathname];
         r.writeHead(alive && ok ? 200 : 500, { 'content-type': 'application/json' }); r.end(JSON.stringify(alive && ok ? { status: true, ...ok } : { status: false }));
     }).listen(0); await new Promise(r => api.once('listening', r));
     const { files, nums: [n] } = seed(1), bot = await startBot(newDb(files), ++port, { MENU_SONGS: `http://127.0.0.1:${api.address().port}/a.mp3`, QADEER_API_URL: `http://127.0.0.1:${api.address().port}`, NO_PROXY: '*', no_proxy: '*' }); t.after(() => { api.close(); return bot.stop(); });
@@ -224,10 +228,14 @@ test('gaana, video, reel, AI: pehla server band ho to agla chalta hai, sab band 
     const ask = async text => { bot.sent.length = 0; await bot.tell({ cmd: 'message', number: n, text }); for (let i = 0; i < 300 && !bot.sent.some(s => s.react && /✅|❌/.test(s.react.text)); i++) await sleep(100); await bot.still(); return bot.screen(); };
     const song = await ask('.song https://youtu.be/dQw4w9WgXcQ');
     assert.equal(song.filter(s => s.audio).length, 1);
-    assert.match(song.find(s => s.image).image.url, /assets\/song\.jpg$/);
+    assert.match(song.find(s => s.image).image.url, /vi\/dQw4w9WgXcQ\/hqdefault/, 'isi gaane ki pic');
     const mp3 = song.find(s => s.audio).audio, tags = require('node-id3').read(Buffer.from(mp3.data || mp3));
     assert.equal(tags.artist, 'BOSS MD MINI'); assert.ok(tags.image.imageBuffer.equals(require('fs').readFileSync(require('path').join(__dirname, '../assets/cover.jpg'))), 'gaane par Boss ka cover');
     assert.ok(!Buffer.from(mp3.data || mp3).includes('Arslan'));
+    // Naam se: slowed wala nahi, asli; ghalat lambai wali file radd; webm se mp3
+    const play = await ask('.play pasoori'), card = play.find(s => s.image), sound = play.filter(s => s.audio);
+    assert.match(card.caption.normalize('NFKD'), /Pasoori \| Ali Sethi x Shae Gill[\s\S]*Coke Studio[\s\S]*0:40/i); assert.match(card.image.url, /bbbbbbbbbbb/); assert.equal(sound.length, 1);
+    const { seconds } = await require('../lib/music').toMp3(Buffer.from(sound[0].audio.data || sound[0].audio)); assert.ok(Math.abs(seconds - 40) < 2, `${seconds}s`); assert.equal(sound[0].fileName, 'Pasoori Ali Sethi x Shae Gill.mp3');
     assert.equal((await ask('.video https://youtu.be/dQw4w9WgXcQ')).find(s => s.video)?.video.url, 'https://cdn.example/v.mp4');
     const reel = await ask('.ig https://instagram.com/reel/abc'); assert.deepEqual(reel.filter(s => s.video || s.image).map(s => s.video ? 'v' : 'i'), ['v', 'i']);
     assert.match((await ask('.ai salam'))[0].text, /Karachi/);

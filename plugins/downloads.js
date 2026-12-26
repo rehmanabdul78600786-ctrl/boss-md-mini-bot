@@ -1,31 +1,19 @@
 // Gaane, videos aur AI. Har kaam ke liye kai servers hain: aik band ho to agla khud try hota hai.
-const yts = require('yt-search');
 const { mishu } = require('../mishu');
 const config = require('../config');
-const { qapi, client, firstOf, pickUrl, mediaFrom, ytAudio, ytVideo, isUrl } = require('../lib/qapi');
+const { qapi, client, firstOf, pickUrl, mediaFrom, ytVideo, isUrl } = require('../lib/qapi');
 const { bossBox } = require('../lib/style');
 const { songPic } = require('../lib/brand');
+const { brandAudio } = require('../lib/brandGuard');
+const { songCard } = require('../lib/card');
+const music = require('../lib/music');
 const P = config.PREFIX || '.';
 
 const old = (url, params, kind, find) => async () => { const { data } = await client.get(url, { params, timeout: 25000 }); return find ? find(data) : pickUrl(data && (data.result || data.data || data.BK9 || data), kind); };
 const DC = 'https://apis.davidcyriltech.my.id';
-const audioOf = url => firstOf(() => ytAudio(url), old(`${DC}/download/ytmp3`, { url }, 'audio'));
 const videoOf = url => firstOf(() => ytVideo(url), old(`${DC}/download/ytmp4`, { url }, 'video'), old('https://eliteprotech-apis.zone.id/ytdown', { url, format: 'mp4' }, 'video'), old('https://api.giftedtech.co.ke/api/download/ytmp4', { apikey: 'gifted', url }, 'video'));
 
-// Naam ya link, dono chalte hain
-async function findVideo(q) {
-    const id = q.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/)?.[1];
-    if (id) { const v = await yts({ videoId: id }).catch(() => null); return { url: `https://youtu.be/${id}`, title: v?.title || 'YouTube', timestamp: v?.timestamp, thumbnail: v?.thumbnail, author: v?.author }; }
-    return firstOf(
-        async () => (await yts(q)).videos.find(v => v.seconds > 0 && v.seconds < 5400),
-        async () => {
-            const r = await qapi('/search/youtube', { q, limit: 5 }), list = Array.isArray(r) ? r : [r.videos, r.results, r.items, r.data].find(Array.isArray) || [];
-            const v = list.find(x => x && (x.url || x.videoId || x.id));
-            return v && { url: v.url || `https://youtu.be/${v.videoId || v.id}`, title: v.title || q, timestamp: v.timestamp || v.duration, thumbnail: isUrl(v.thumbnail) ? v.thumbnail : null, author: { name: v.author?.name || v.channel?.name || v.channel } };
-        }
-    );
-}
-const fileName = s => String(s || 'boss-md-mini').replace(/[<>:"/\\|?*\n]+/g, ' ').trim().slice(0, 80);
+const fileName = s => String(s || 'boss-md-mini').replace(/[<>:"/\\|?*\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
 
 function add(pattern, alias, react, category, desc, example, run) {
     mishu({ pattern, alias, react, category, desc, filename: __filename }, async (conn, mek, m, ctx) => {
@@ -44,36 +32,47 @@ function add(pattern, alias, react, category, desc, example, run) {
     });
 }
 const need = (q, re, name) => { if (!isUrl(q) || !re.test(q)) throw Object.assign(new Error('link'), { friendly: `🔗 Please send a valid ${name} link.` }); };
-const about = v => bossBox(v.title.slice(0, 60), [['👤', 'Artist', v.author?.name || 'Unknown'], ['⏱️', 'Duration', v.timestamp || 'Unknown']]);
+const about = v => bossBox((v.title || 'Your song').slice(0, 70), [['🎤', 'Artist', v.artist || 'Unknown'], ['⏱️', 'Duration', v.timestamp || 'Unknown'], ...(v.views ? [['👁️', 'Views', v.views.toLocaleString('en-US')]] : []), ['🔗', 'Link', v.url]]);
+// Card: isi gaane ki pic, naam aur gaane wala. Card na ban sake to seedhi YouTube wali pic, warna BOSS wali.
+async function showSong(send, v) {
+    const caption = about(v), tries = [async () => ({ image: await songCard(v), caption }), async () => ({ image: { url: v.thumbnail }, caption }), async () => ({ image: { url: songPic }, caption })];
+    for (const t of tries) try { return await send(await t()); } catch (e) { console.error('[song card]', e.message); }
+}
+async function getSong(q, send) {
+    const v = await music.find(q), wait = music.download(v);
+    wait.catch(() => {});
+    if (v.title) await showSong(send, v); // naam aur pic foran, gaana peeche ata hai
+    const got = await wait;
+    if (!v.title) { v.title = 'YouTube audio'; v.timestamp = music.clock(got.seconds); await showSong(send, v); }
+    return { v, data: got.data, name: `${fileName(v.title)}.mp3` };
+}
 
 // ---------- Gaana ----------
 add('song', ['audio', 'play', 'mp3', 'gana', 'gaana', 'ytmp3', 'music'], '🎵', 'download', 'Download a song by name or link', 'Atif Aslam Tera Hone Laga Hoon', async ({ q, send }) => {
-    const v = await findVideo(q);
-    const url = await audioOf(v.url);
-    await send({ image: { url: songPic }, caption: about(v) }).catch(() => {});
-    await send({ audio: { url }, mimetype: 'audio/mpeg', fileName: `${fileName(v.title)}.mp3` });
+    const s = await getSong(q, send);
+    await send({ audio: s.data, mimetype: 'audio/mpeg', fileName: s.name });
 });
 add('songdoc', ['audiodoc', 'mp3doc'], '🎼', 'download', 'Song as a file', 'Atif Aslam', async ({ q, send }) => {
-    const v = await findVideo(q);
-    await send({ document: { url: await audioOf(v.url) }, mimetype: 'audio/mpeg', fileName: `${fileName(v.title)}.mp3` });
+    const s = await getSong(q, send), { audio } = await brandAudio({ audio: s.data, fileName: s.name });
+    await send({ document: audio, mimetype: 'audio/mpeg', fileName: s.name });
 });
 add('video', ['ytv', 'ytmp4', 'vid'], '🎬', 'download', 'Download a video by name or link', 'funny cat', async ({ q, send }) => {
-    const v = await findVideo(q);
+    const v = await music.find(q);
     await send({ video: { url: await videoOf(v.url) }, mimetype: 'video/mp4', caption: about(v) });
 });
 add('videodoc', ['vdoc'], '🎞️', 'download', 'Video as a file', 'funny cat', async ({ q, send }) => {
-    const v = await findVideo(q);
+    const v = await music.find(q);
     await send({ document: { url: await videoOf(v.url) }, mimetype: 'video/mp4', fileName: `${fileName(v.title)}.mp4` });
 });
 add('spotify', ['spdl', 'spoti'], '🎧', 'download', 'Download from Spotify', 'Pasoori', async ({ q, send }) => {
-    const link = /open\.spotify\.com/i.test(q);
-    const url = await firstOf(
-        link ? mediaFrom('/downloader/spotify', { url: q }, 'audio') : mediaFrom('/downloader/spotifyv2', { q }, 'audio'),
-        mediaFrom('/media/spotify', link ? { url: q } : { query: q }, 'audio'),
-        async () => link ? null : audioOf((await findVideo(q)).url)
-    );
-    await send({ image: { url: songPic }, caption: `🎧 *${link ? 'Spotify' : q.slice(0, 60)}*\n\n> 👑 *${config.BOT_NAME}*` }).catch(() => {});
-    await send({ audio: { url }, mimetype: 'audio/mpeg', fileName: link ? undefined : `${fileName(q)}.mp3` });
+    // Spotify link se gaane ka naam nikalta hai, phir wahi jaancha hua rasta
+    if (/open\.spotify\.com/i.test(q)) {
+        const { data } = await client.get('https://open.spotify.com/oembed', { params: { url: q }, timeout: 15000 });
+        if (!data?.title) throw new Error('Spotify ne naam nahi diya');
+        q = [data.title, data.author_name].filter(Boolean).join(' ');
+    }
+    const s = await getSong(q, send);
+    await send({ audio: s.data, mimetype: 'audio/mpeg', fileName: s.name });
 });
 
 // ---------- Social ----------
