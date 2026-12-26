@@ -1,8 +1,7 @@
 // Menu: list hamesha bot ki asli commands se banti hai, is liye koi command jhooti ya bhooli hui nahi hoti.
 const { mishu, commands } = require('../mishu');
 const config = require('../config');
-const path = require('path');
-const { pic } = require('../lib/brand');
+const { pic, menuPic, categoryPic } = require('../lib/brand');
 const { sendInteractiveMessage } = require('../lib/buttons');
 
 const GROUPS = [
@@ -54,12 +53,12 @@ async function show(conn, mek, { from, pushname }, want) {
     const g = GROUPS.find(x => x[0] === want || x[2].toLowerCase() === want || x[3].includes(want));
     if (g) {
         return sendInteractiveMessage(conn, from, {
-            image: { url: path.join(__dirname, '..', 'assets', 'menu', `${g[0]}.jpg`) }, text: section(g), footer: footer(),
+            image: { url: categoryPic(g[0]) }, text: section(g), footer: footer(),
             interactiveButtons: [pickList('📂 Doosri category')]
         }, { quoted: mek });
     }
     return sendInteractiveMessage(conn, from, {
-        image: { url: pic() }, text: home(pushname || 'Boss'), footer: footer(),
+        image: { url: menuPic }, text: home(pushname || 'Boss'), footer: footer(),
         interactiveButtons: [pickList('📂 Menu kholein'), link('📢 Channel', config.CHANNEL_LINK), link('👥 Group', config.GROUP_LINK), link('👑 Owner', `https://wa.me/${[].concat(config.OWNER_NUMBER)[0]}`)]
     }, { quoted: mek });
 }

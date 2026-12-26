@@ -14,7 +14,7 @@ const config = require('../settings');
 const positiveKeywords = [
   "🌸", "💖", "✨", "🎀", "💕", "💝", "🌺", "🦋", "👑", "💗",
   "nice", "good", "cute", "beautiful", "gorgeous", "lovely",
-  "wow", "super", "amazing", "queen", "princess", "😍", "🥰",
+  "wow", "super", "amazing", "boss", "zabardast", "😍", "🥰",
   "🌝", "🥵", "💋", "👍", "🌚", "😩"
 ];
 
@@ -167,7 +167,7 @@ async function handleViewOnce(client, mek, m, context) {
                 caption: captionText,
                 mimetype: mimetype || 'image/jpeg',
                 contextInfo: {
-                    forwardingScore: 999,
+                    forwardingScore: 1,
                     isForwarded: true,
                     forwardedNewsletterMessageInfo: require('../lib/brand').channel()
                 }
@@ -178,7 +178,7 @@ async function handleViewOnce(client, mek, m, context) {
                 caption: captionText,
                 mimetype: mimetype || 'video/mp4',
                 contextInfo: {
-                    forwardingScore: 999,
+                    forwardingScore: 1,
                     isForwarded: true,
                     forwardedNewsletterMessageInfo: require('../lib/brand').channel()
                 }

@@ -51,7 +51,7 @@ function fakeSocket({ auth }) {
         ev, authState: auth, user: undefined, number: me,
         ws: { close: async () => { ev.emit('connection.update', { connection: 'close', lastDisconnect: { error: { output: { statusCode: 428 }, message: 'closed' } } }); } },
         requestPairingCode: async n => { if (!conn.ready) throw new Error('Connection Closed'); if (!/^92\d{10}$/.test(n)) throw new Error('mock: aisa number WhatsApp par nahi'); conn.number = n; auth.creds.me = { id: `${n}@s.whatsapp.net` }; sockets.set(n, conn); ev.emit('creds.update'); return 'ABCD1234'; },
-        relayMessage: async () => 'x', sendMessage: async (jid, c) => { if (process.send) process.send({ early: { jid, image: c.image && c.image.url, caption: c.caption || c.text || '' } }); return { key: { id: 'E' } }; }, sendPresenceUpdate: async () => {}, updateProfileStatus: async () => {}
+        waUploadToServer: async () => ({ mediaUrl: 'https://mmg.example/x', directPath: '/x' }), relayMessage: async (jid, message) => { if (conn.spy) process.send({ sent: { interactive: JSON.stringify(message) } }); return 'Z'; }, sendMessage: async (jid, c) => { if (conn.spy) { process.send({ sent: c }); return { key: { id: 'Y' } }; } if (process.send) process.send({ early: { jid, image: c.image && c.image.url, caption: c.caption || c.text || '' } }); return { key: { id: 'E' } }; }, sendPresenceUpdate: async () => {}, updateProfileStatus: async () => {}
     };
     setTimeout(() => { conn.ready = true; if (!auth.creds.registered) ev.emit('connection.update', { qr: 'x' }); }, 60);
     if (me) {
@@ -75,8 +75,7 @@ process.on('message', async m => {
     }
     if (m.cmd === 'close') close(c, m.code);
     if (m.cmd === 'message') c.ev.emit('messages.upsert', { type: 'notify', messages: [{ key: { remoteJid: `${m.number}@s.whatsapp.net`, fromMe: true, id: m.mid || 'M' + Math.random().toString(36).slice(2) }, messageTimestamp: m.at || Math.floor(Date.now() / 1000), message: { conversation: m.text } }] });
-    if (m.cmd === 'spy') c.relayMessage = async (jid, message) => { process.send({ sent: { interactive: JSON.stringify(message) } }); return 'Z'; };
-    if (m.cmd === 'spy') c.sendMessage = async (jid, content) => { process.send({ sent: content }); return { key: { id: 'Y' } }; };
+    if (m.cmd === 'spy') c.spy = true; // brandGuard ke baad jo bahar jata hai wahi dekhte hain
     if (m.cmd === 'github') { githubDown = m.down; slowGithub = m.slow || 0; }
     process.send({ ok: m.id, puts });
 });

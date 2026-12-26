@@ -187,7 +187,7 @@ async (mishu, mek, m, { from, reply, text, pushname }) => {
             caption: docCaption,
             contextInfo: {
                 mentionedJid: [m.sender],
-                forwardingScore: 999,
+                forwardingScore: 1,
                 isForwarded: true,
                 forwardedNewsletterMessageInfo: require('../lib/brand').channel()
             }

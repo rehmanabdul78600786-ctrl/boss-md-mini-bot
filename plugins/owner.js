@@ -78,6 +78,7 @@ ${DEV_INFO.email}
 
         // ── Send with Buttons ──
         await sendInteractiveMessage(mishu, from, {
+            image: { url: require('../lib/brand').ownerPic },
             text: text,
             footer: `💖 ${botName}`,
             interactiveButtons: [
@@ -124,7 +125,7 @@ ${DEV_INFO.email}
                     })
                 }
             ]
-        });
+        }, { quoted: mek });
 
     } catch (error) {
         console.error('🌸 Owner Error:', error);

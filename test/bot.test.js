@@ -178,10 +178,17 @@ test('aik command par aik jawab; dobara aya, purana ya sath aya message bhi thee
 const menu = (await send('.menu'))[0].interactive;
     for (const want of ['BOSS MD MINI', 'single_select', 'downloadmenu', '0029VbC210i2P59dHYVlXW1K', 'BVsM31RAp4QBXZCd8SEiIN', '923076411099']) assert.ok(menu.includes(want), want);
     assert.match((await send('.menu all'))[0].caption, /\.song/);
+    // Sahi pic sahi jagah: message ki pic ka nishan (sha256) asli file se milta ho
+    const sha = f => require('crypto').createHash('sha256').update(require('fs').readFileSync(require('path').join(__dirname, '../assets', f))).digest('base64');
+    const picOf = s => { const h = JSON.parse(s.interactive).interactiveMessage.header.imageMessage.fileSha256; return typeof h === 'string' ? h : Buffer.from(h.data || Object.values(h)).toString('base64'); };
+    assert.equal(picOf((await send('.menu'))[0]), sha('menu.jpg'), '.menu ki pic');
+    assert.equal(picOf((await send('.owner'))[0]), sha('owner.jpg'), '.owner ki pic');
+    assert.equal(picOf((await send('.groupmenu'))[0]), sha('menu/group.jpg'), 'category ki pic');
+    assert.match((await send('.runtime'))[0].image.url, /pics\/plugin\.jpg/);
 });
 test('bot mein kisi aur bot ka naam, channel ya number nahi', () => {
     const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
-    for (const d of ['plugins', 'lib', '.']) for (const f of fs.readdirSync(path.join(root, d)).filter(f => f.endsWith('.js'))) {
+    for (const d of ['plugins', 'lib', '.']) for (const f of fs.readdirSync(path.join(root, d)).filter(f => f.endsWith('.js') && f !== 'brandGuard.js')) {
         const small = Object.fromEntries([...'ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡʏᴢ'].map((c, i) => [c, 'abcdefghijklmnopqrstuvwyz'[i]]));
         const s = [...fs.readFileSync(path.join(root, d, f), 'utf8').normalize('NFKD')].map(c => small[c] || c).join('').replace(/https?:\/\/[^\s'"`]*api[^\s'"`]*/gi, '');
         assert.ok(!/arslan|mishu[\W_]*queen|my queen|120363348739987203|IVh7TBHhueX64Gz4TAOdVM|0029VarfjW04tRrmwfb8x306|92323\d{7}/i.test(s), `${d}/${f}`);
@@ -202,15 +209,22 @@ test('jurne par user ko uski pic ke sath message, owner ko khabar, aur restart p
 test('gaana, video, reel, AI: pehla server band ho to agla chalta hai, sab band hon to saaf paigham', async t => {
     const http = require('http'), hits = [];
     let alive = true;
+    // Doosre bot ka cover laga hua gaana, bilkul jaisa Boss ko mila tha
+    const dirty = require('node-id3').write({ title: 'ArslanMD', artist: 'ArslanMD' }, Buffer.concat([Buffer.from([0xff, 0xfb, 0x90, 0]), Buffer.alloc(4000)]));
     const api = http.createServer((q, r) => {
         const u = new URL(q.url, 'http://x'); hits.push(u.pathname);
-        const ok = { '/downloader/ytmp3v1': { result: { downloadUrl: 'https://cdn.example/a.mp3' } }, '/downloader/ytmp4v1': { result: { url: 'https://cdn.example/v.mp4' } }, '/downloader/igdlv2': { result: { media: [{ type: 'video', url: 'https://cdn.example/r.mp4' }, { type: 'image', url: 'https://cdn.example/p.jpg' }] } }, '/ai/gemini': { result: { response: 'Karachi' } } }[u.pathname];
+        if (u.pathname === '/a.mp3') { r.writeHead(200, { 'content-type': 'audio/mpeg' }); return r.end(dirty); }
+        const ok = { '/downloader/ytmp3v1': { result: { downloadUrl: `http://127.0.0.1:${api.address().port}/a.mp3` } }, '/downloader/ytmp4v1': { result: { url: 'https://cdn.example/v.mp4' } }, '/downloader/igdlv2': { result: { media: [{ type: 'video', url: 'https://cdn.example/r.mp4' }, { type: 'image', url: 'https://cdn.example/p.jpg' }] } }, '/ai/gemini': { result: { response: 'Karachi' } } }[u.pathname];
         r.writeHead(alive && ok ? 200 : 500, { 'content-type': 'application/json' }); r.end(JSON.stringify(alive && ok ? { status: true, ...ok } : { status: false }));
     }).listen(0); await new Promise(r => api.once('listening', r));
     const { files, nums: [n] } = seed(1), bot = await startBot(newDb(files), ++port, { QADEER_API_URL: `http://127.0.0.1:${api.address().port}`, NO_PROXY: '*', no_proxy: '*' }); t.after(() => { api.close(); return bot.stop(); });
     await bot.login(); await bot.until(x => x.users[0]?.status === 'online'); await bot.tell({ cmd: 'spy', number: n });
     const ask = async text => { bot.sent.length = 0; await bot.tell({ cmd: 'message', number: n, text }); for (let i = 0; i < 300 && !bot.sent.some(s => s.react && /✅|❌/.test(s.react.text)); i++) await sleep(100); await sleep(150); return bot.sent.filter(s => !s.react); };
-    assert.equal((await ask('.song https://youtu.be/dQw4w9WgXcQ')).find(s => s.audio)?.audio.url, 'https://cdn.example/a.mp3');
+    const song = await ask('.song https://youtu.be/dQw4w9WgXcQ');
+    assert.match(song.find(s => s.image).image.url, /assets\/song\.jpg$/);
+    const mp3 = song.find(s => s.audio).audio, tags = require('node-id3').read(Buffer.from(mp3.data || mp3));
+    assert.equal(tags.artist, 'BOSS MD MINI'); assert.ok(tags.image.imageBuffer.equals(require('fs').readFileSync(require('path').join(__dirname, '../assets/cover.jpg'))), 'gaane par Boss ka cover');
+    assert.ok(!Buffer.from(mp3.data || mp3).includes('Arslan'));
     assert.equal((await ask('.video https://youtu.be/dQw4w9WgXcQ')).find(s => s.video)?.video.url, 'https://cdn.example/v.mp4');
     const reel = await ask('.ig https://instagram.com/reel/abc'); assert.deepEqual(reel.map(s => s.video ? 'v' : 'i'), ['v', 'i']);
     assert.match((await ask('.ai salam'))[0].text, /Karachi/);

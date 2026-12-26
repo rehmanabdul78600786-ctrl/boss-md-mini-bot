@@ -17,7 +17,7 @@ try { if (fs.existsSync('.env')) require('dotenv').config({ path: '.env' }); } c
 const env = (k, d) => (process.env[k] !== undefined ? process.env[k] : d);
 
 // Aap ki pics assets/pics/ mein hain (lib/brand.js dekhein)
-const BOSS_PIC = require('path').join(__dirname, 'assets', 'pics', 'menu.jpg');
+const BOSS_PIC = require('path').join(__dirname, 'assets', 'pics', 'plugin.jpg');
 
 module.exports = {
 
@@ -51,7 +51,7 @@ module.exports = {
     IMAGE_PATH:    env('IMAGE_PATH', require('path').join(__dirname, 'assets', 'connect.jpg')),
     MENU_IMAGE_URL:env('MENU_IMAGE_URL', BOSS_PIC),
     PAIR_IMAGE:    env('PAIR_IMAGE', BOSS_PIC),
-    WELCOME_IMAGE: env('WELCOME_IMAGE', BOSS_PIC),
+    WELCOME_IMAGE: env('WELCOME_IMAGE', require('path').join(__dirname, 'assets', 'connect.jpg')),
     GOODBYE_IMAGE: env('GOODBYE_IMAGE', BOSS_PIC),
 
     // ═══════════════════════════════════════════

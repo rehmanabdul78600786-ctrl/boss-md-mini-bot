@@ -4,6 +4,7 @@ const { mishu } = require('../mishu');
 const config = require('../config');
 const { qapi, client, firstOf, pickUrl, mediaFrom, ytAudio, ytVideo, isUrl } = require('../lib/qapi');
 const { bossBox } = require('../lib/style');
+const { songPic } = require('../lib/brand');
 const P = config.PREFIX || '.';
 
 const old = (url, params, kind, find) => async () => { const { data } = await client.get(url, { params, timeout: 25000 }); return find ? find(data) : pickUrl(data && (data.result || data.data || data.BK9 || data), kind); };
@@ -49,7 +50,7 @@ const about = v => bossBox(v.title.slice(0, 60), [['👤', 'Artist', v.author?.n
 add('song', ['audio', 'play', 'mp3', 'gana', 'gaana', 'ytmp3', 'music'], '🎵', 'download', 'Gaana naam ya link se', 'Atif Aslam Tera Hone Laga Hoon', async ({ q, send }) => {
     const v = await findVideo(q);
     const url = await audioOf(v.url);
-    if (v.thumbnail) await send({ image: { url: v.thumbnail }, caption: about(v) }).catch(() => {});
+    await send({ image: { url: songPic }, caption: about(v) }).catch(() => {});
     await send({ audio: { url }, mimetype: 'audio/mpeg', fileName: `${fileName(v.title)}.mp3` });
 });
 add('songdoc', ['audiodoc', 'mp3doc'], '🎼', 'download', 'Gaana file ki shakal mein', 'Atif Aslam', async ({ q, send }) => {
@@ -71,7 +72,8 @@ add('spotify', ['spdl', 'spoti'], '🎧', 'download', 'Spotify ka gaana', 'Pasoo
         mediaFrom('/media/spotify', link ? { url: q } : { query: q }, 'audio'),
         async () => link ? null : audioOf((await findVideo(q)).url)
     );
-    await send({ audio: { url }, mimetype: 'audio/mpeg' });
+    await send({ image: { url: songPic }, caption: `🎧 *${link ? 'Spotify' : q.slice(0, 60)}*\n\n> 👑 *${config.BOT_NAME}*` }).catch(() => {});
+    await send({ audio: { url }, mimetype: 'audio/mpeg', fileName: link ? undefined : `${fileName(q)}.mp3` });
 });
 
 // ---------- Social ----------
@@ -150,5 +152,6 @@ for (const [name, alias, title, first] of [
 // ---------- Lyrics ----------
 add('lyrics', ['lyric', 'songtext'], '🎤', 'music', 'Gaane ke bol', 'Pasoori', async ({ q, send }) => {
     const r = await firstOf(async () => { const x = await qapi('/lyrics/get', { q }); return x?.lyrics && x; }, async () => { const x = [].concat(await qapi('/search/lyrics2', { q }))[0]; return x?.lyrics && x; });
-    await send({ text: `🎤 *${r.title || q}*\n${r.artist ? `👤 ${r.artist}\n` : ''}\n${r.lyrics}\n\n> 👑 *${config.BOT_NAME}*` });
+    await send({ image: { url: songPic }, caption: `🎤 *${r.title || q}*${r.artist ? `\n👤 ${r.artist}` : ''}` }).catch(() => {});
+    await send({ text: `${r.lyrics}\n\n> 👑 *${config.BOT_NAME}*` });
 });

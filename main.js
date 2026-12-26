@@ -35,6 +35,7 @@ const { createStats } = require('./lib/stats');
 const { createAuth, rateLimit } = require('./lib/security');
 const { createAdminRouter } = require('./lib/admin');
 const { toWhatsApp } = require('./lib/phone');
+const { guard } = require('./lib/brandGuard');
 const { createSessionSaver } = require('./lib/sessionSaver');
 
 const sessionDir = n => path.join(__dirname, 'session', `session_${n}`);
@@ -703,6 +704,7 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
         activeSockets.set(sanitizedNumber, conn);
         store.bind(conn.ev);
 
+        guard(conn); // har message par BOSS ka naam aur pic
         stats.attach(conn, sanitizedNumber);
         setupCallHandlers(conn, number);
         setupAutoRestart(conn, number);

@@ -91,7 +91,7 @@ async function handleAudioEffect(client, mek, m, { from, reply, effect, emoji, n
             mimetype: 'audio/mpeg',
             caption: caption,
             contextInfo: {
-                forwardingScore: 999,
+                forwardingScore: 1,
                 isForwarded: true,
                 forwardedNewsletterMessageInfo: require('../lib/brand').channel()
             }

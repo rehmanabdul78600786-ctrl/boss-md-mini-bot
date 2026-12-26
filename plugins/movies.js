@@ -257,7 +257,7 @@ mishu({
                     caption: infoCap,
                     contextInfo: {
                         mentionedJid: [m.sender],
-                        forwardingScore: 999,
+                        forwardingScore: 1,
                         isForwarded: true
                     }
                 }, { quoted: incoming });
@@ -366,7 +366,7 @@ mishu({
                                 caption: `✅ *${movie.title || 'Movie'}*\n📦 Size: ${target.size || 'Unknown'}\n\n💖 Powered by BOSS MD MINI`,
                                 contextInfo: {
                                     mentionedJid: [m.sender],
-                                    forwardingScore: 999,
+                                    forwardingScore: 1,
                                     isForwarded: true
                                 }
                             }, { quoted: dlIncoming });

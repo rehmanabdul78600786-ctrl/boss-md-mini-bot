@@ -112,7 +112,7 @@ Poori list ke liye WhatsApp par `.menu` likhein. Chand mashhoor:
 
 Pairing page ka code `web/` mein hai aur `public/site/` mein bana hua hai (three, gsap aur libphonenumber-js ke sath esbuild se).
 
-Pics badalni hon: "Connected" message ki `assets/connect.jpg`, menu ki `assets/pics/` (zyada daalein to bari bari lagti hain), categories ki `assets/menu/`.
+Pics badalni hon: "Connected" message `assets/connect.jpg`, menu `assets/menu.jpg`, owner `assets/owner.jpg`, gaane `assets/song.jpg` aur mp3 ka cover `assets/cover.jpg`, categories `assets/menu/`, baqi commands `assets/pics/` (zyada daalein to bari bari lagti hain).
 
 Baqi sab [`config.js`](config.js) mein. Test: `npm test` (GitHub aur WhatsApp naqli hote hain).
 
