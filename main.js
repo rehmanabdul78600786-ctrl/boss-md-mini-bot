@@ -1312,7 +1312,11 @@ function setupAutoRestart(socket, number) {
 // 🚀 API ROUTES
 // ============================================
 
-router.get('/', (req, res) => res.sendFile(path.join(__dirname, 'pair.html')));
+router.get('/', (req, res) => {
+    res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'SAMEORIGIN', 'Cache-Control': 'no-cache' });
+    res.sendFile(path.join(__dirname, 'public', 'site', 'index.html'));
+});
+router.use('/site', express.static(path.join(__dirname, 'public', 'site'), { index: false, redirect: false }));
 
 // ---------- Socket band karna ----------
 // Listeners pehle hatte hain, warna 10 second baad auto-restart usi number ko dobara jor deta hai.
@@ -1546,7 +1550,7 @@ router.get('/pair-status', (req, res) => {
     const n = req.query.number, isActive = isOpen(n);
     res.json({
         status: 'success',
-        data: { number: n, isActive, pending: !isActive && (activeSockets.has(n) || !!global[`mishu_lock_${n}`] || linking.has(n)), status: isActive ? 'connected' : 'not_connected' }
+        data: { number: n, isActive, pending: !isActive && (activeSockets.has(n) || !!global[`mishu_lock_${n}`] || linking.has(n)), linking: linking.has(n), status: isActive ? 'connected' : 'not_connected' }
     });
 });
 

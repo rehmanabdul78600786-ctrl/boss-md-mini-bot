@@ -110,6 +110,8 @@ Poori list ke liye WhatsApp par `.menu` likhein. Chand mashhoor:
 | `GEMINI_API_KEY` | khali | `.ai` ke liye |
 | `ALLOWED_ORIGINS` | khali | doosri site se pairing |
 
+Pairing page ka code `web/` mein hai aur `public/site/` mein bana hua hai (three, gsap aur libphonenumber-js ke sath esbuild se).
+
 Baqi sab [`config.js`](config.js) mein. Test: `npm test` (GitHub aur WhatsApp naqli hote hain).
 
 </details>
