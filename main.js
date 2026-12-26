@@ -25,6 +25,8 @@ const events = require('./mishu');
 // ========== GITHUB SESSION MANAGER ==========
 const {
     saveSessionToGitHub,
+    saveKeysToGitHub,
+    getKeysFromGitHub,
     getSessionFromGitHub,
     deleteSessionFromGitHub,
     getAllSessionsFromGitHub,
@@ -37,6 +39,7 @@ const { createAdminRouter } = require('./lib/admin');
 const { toWhatsApp } = require('./lib/phone');
 const { guard } = require('./lib/brandGuard');
 const mediaCache = require('./lib/mediaCache');
+const { pack: packKeys, unpack: unpackKeys } = require('./lib/keyStore');
 const { live } = require('./lib/live');
 const { warmPics } = require('./lib/buttons');
 const { warm } = require('./lib/brand');
@@ -49,6 +52,21 @@ const sessionSaver = createSessionSaver({
     save: (n, creds) => saveSessionToGitHub(n, creds),
     log: m => bossLog(m, 'error')
 });
+
+// Group ki chabiyan: jurne ke aik minute baad, phir har 20 minute aur band hote waqt. Kuch na badla ho to save nahi hota.
+const savedKeys = new Map();
+let keyLine = Promise.resolve(); // aik waqt mein aik save, warna GitHub doosra radd kar deta hai
+const saveKeys = n => (keyLine = keyLine.then(() => saveKeysNow(n)));
+async function saveKeysNow(n) {
+    try {
+        const creds = await readLocalCreds(n);
+        if (!creds.registered) return;
+        const packed = await packKeys(sessionDir(n), creds);
+        if (packed && savedKeys.get(n) !== packed.z && activeSockets.has(n) && await saveKeysToGitHub(n, packed)) savedKeys.set(n, packed.z);
+    } catch (e) { bossLog(`Keys save: ${e.message}`, 'warning'); }
+}
+const saveAllKeys = async () => { for (const n of [...activeSockets.keys()]) if (isOpen(n)) await saveKeys(n); };
+setInterval(saveAllKeys, Number(process.env.KEYS_SAVE_MS) || 20 * 60 * 1000).unref();
 
 // ============================================
 // 🔥 IMPORT AUTO REACT/VOTE (NO JOB SYSTEM)
@@ -669,7 +687,8 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
         } else if (!useLocal) {
             fs.ensureDirSync(sessionPath);
             fs.writeFileSync(path.join(sessionPath, 'creds.json'), JSON.stringify(existingSession, null, 2));
-            bossLog(`🔄 Restored existing session from GitHub for ${sanitizedNumber}`, 'success');
+            const n = await getKeysFromGitHub(sanitizedNumber).then(k => unpackKeys(sessionPath, existingSession, k)).catch(e => { bossLog(`Keys restore: ${e.message}`, 'warning'); return 0; });
+            bossLog(`🔄 Restored existing session from GitHub for ${sanitizedNumber} (${n} keys)`, 'success');
         }
 
         const { state, saveCreds } = await useMultiFileAuthState(sessionPath);
@@ -695,7 +714,8 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
             shouldSyncHistoryMessage: ({ syncType }) => ![2, 3, 6].includes(syncType), // FULL, RECENT, ON_DEMAND
             markOnlineOnConnect: true,
             browser: ['Mac OS', 'Safari', '10.15.7'],
-            getMessage: async () => ({}),
+            getMessage: async () => undefined, // khali message bhejne se group mein "Waiting for this message" atka rehta tha
+            cachedGroupMetadata: async jid => { const g = groupMetaCache.get(jid); return g?.participants?.length ? g : undefined; }, // har jawab par group ki list dobara na mange
         });
 
         // Yeh dono foran lagne chahiye, code mangne se pehle.
@@ -709,6 +729,7 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
         activeSockets.set(sanitizedNumber, conn);
         store.bind(conn.ev);
 
+        for (const e of ['group-participants.update', 'groups.update']) conn.ev.on(e, x => [].concat(x).forEach(g => g?.id && groupMetaCache.delete(g.id)));
         guard(conn); // har message par BOSS ka naam aur pic
         stats.attach(conn, sanitizedNumber);
         setupCallHandlers(conn, number);
@@ -798,6 +819,7 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
                 const userJid = jidNormalizedUser(conn.user.id);
                 
                 sessionSaver.queue(sanitizedNumber);
+                setTimeout(() => activeSockets.get(sanitizedNumber) === conn && saveKeys(sanitizedNumber), 60000).unref();
                 // 👑 BOSS MD MINI — follow channel, join group, greet user, notify owner
                 try {
                     await bossOnConnect(conn, { prefix, mode: config.MODE, sanitizedNumber, fresh: freshPairs.delete(sanitizedNumber) });
@@ -825,6 +847,8 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
         async function handleMessage(mek) {
             try {
                 if (!mek.message || !mek.key?.id) return;
+                // Group mein "disappearing messages" on ho to asli message aik lifafe mein ata hai
+                if (mek.message.ephemeralMessage?.message) mek.message = mek.message.ephemeralMessage.message;
                 if (activeSockets.get(sanitizedNumber) !== conn) return;            // purana socket jawab na de
                 if (seenBefore(`${sanitizedNumber}:${mek.key.id}`)) return;          // aik message, aik jawab
                 const age = Date.now() / 1000 - Number(mek.messageTimestamp || Date.now() / 1000);
@@ -1165,7 +1189,7 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
                             await show.end();
                         } catch (e) {
                             console.error("[ ❌ ] Command error", e.message);
-                            await show.end(isOwner ? `Command Error: ${e.message}` : 'Yeh command abhi nahi chal saki. Thori der baad dobara likhein.');
+                            await show.end(isOwner ? `Command Error: ${e.message}` : 'This command failed. Please try again in a moment.');
                         }
                     } else {
                         if (config.SEND_UNKNOWN_COMMAND === "true" && isOwner) {
@@ -2636,7 +2660,7 @@ process.on('exit', () => {
 // Band hone se pehle stats likho, phir aam tareeqe se band ho jao.
 for (const signal of ['SIGTERM', 'SIGINT']) {
     process.once(signal, async () => {
-        await Promise.race([Promise.all([stats.stop(), sessionSaver.flush()]), delay(8000)]);
+        await Promise.race([Promise.all([stats.stop(), sessionSaver.flush().then(saveAllKeys)]), delay(20000)]);
         process.kill(process.pid, signal);
     });
 }

@@ -116,6 +116,8 @@ Pairing page ka code `web/` mein hai aur `public/site/` mein bana hua hai (three
 
 Pics badalni hon: "Connected" message `assets/connect.jpg`, menu `assets/menu-pics/` (bari bari), owner `assets/owner.jpg`, gaane `assets/song.jpg` aur mp3 ka cover `assets/cover.jpg`, categories `assets/boss.jpg`, mazahiya commands `assets/fun.jpg`, baqi commands `assets/pics/` (zyada daalein to bari bari lagti hain).
 
+Session repo mein har user ki do files hoti hain: `creds.json` (login) aur `keys.json` (group ke messages kholne ki chabiyan). Repo private rakhein.
+
 Baqi sab [`config.js`](config.js) mein. Test: `npm test` (GitHub aur WhatsApp naqli hote hain).
 
 </details>

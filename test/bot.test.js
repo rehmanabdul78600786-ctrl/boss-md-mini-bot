@@ -202,7 +202,7 @@ test('jurne par user ko uski pic ke sath message, owner ko khabar, aur restart p
     await bot.get(`/code?number=${N}`); await bot.tell({ cmd: 'paired', number: N, name: 'A' });
     await bot.until(x => x.users[0]?.status === 'online'); await sleep(400);
     const mine = bot.early.filter(m => m.jid.startsWith(N)), owner = bot.early.filter(m => m.jid.startsWith('923076411099'));
-    assert.equal(mine.length, 1); assert.match(mine[0].image, /assets\/connect\.jpg$/); assert.match(mine[0].caption, /Bot jur gaya/); assert.equal(owner.length, 1);
+    assert.equal(mine.length, 1); assert.match(mine[0].image, /assets\/connect\.jpg$/); assert.match(mine[0].caption, /Bot connected/); assert.equal(owner.length, 1);
     assert.ok(require('fs').existsSync(mine[0].image));
     await bot.stop(); bot = await startBot(db, ++port); await bot.login(); await bot.until(x => x.users[0]?.status === 'online'); await sleep(400);
     assert.equal(bot.early.length, 0);
@@ -237,8 +237,8 @@ test('gaana, video, reel, AI: pehla server band ho to agla chalta hai, sab band 
     assert.equal(bot.sent.filter(s => s.interactive).length, 1);
     const songs = bot.sent.filter(s => s.audio); assert.equal(songs.length, 1); assert.equal(songs[0].branded, undefined);
     const menuTags = require('node-id3').read(songs[0].audio.url); assert.equal(menuTags.artist, 'BOSS MD MINI'); assert.ok(menuTags.image);
-    alive = false; const bad = await ask('.fb https://facebook.com/x'); assert.equal(bad.length, 1); assert.match(bad[0].text, /abhi nahi chal saka/);
-    assert.match((await ask('.tiktok salam'))[0].text, /link bhejein/);
+    alive = false; const bad = await ask('.fb https://facebook.com/x'); assert.equal(bad.length, 1); assert.match(bad[0].text, /failed\. All servers/);
+    assert.match((await ask('.tiktok salam'))[0].text, /valid TikTok link/);
 });
 
 test('.ping: aik hi message chalta rehta hai, design aur asli ms ke sath, pic aik dafa upload', async t => {
@@ -264,9 +264,9 @@ test('live design: loader chalta hai, wahi message jawab banta hai, frame lagta 
     assert.equal(new Set(c.log.map(x => x.id)).size, 1, 'aik hi message'); assert.ok(c.log.length >= 5); assert.match(c.log[0].text, /▰/);
     assert.match(c.log.at(-1).text, /Lahore/); assert.ok(!/▌|▰/.test(c.log.at(-1).text)); const before = c.log.length; await sleep(1500); assert.equal(c.log.length, before, 'khatam hone ke baad kuch nahi hilta');
     // media: loader band, phir media
-    c = make(); s = live(c, {}, {}, { pattern: 'song', category: 'download' }, at); await sleep(1200); await s.conn.sendMessage('x@s', { audio: 'a' }); await s.end(); assert.match(c.log.at(-2).text, /Tayyar hai/); assert.equal(c.log.at(-1).audio, 'a');
+    c = make(); s = live(c, {}, {}, { pattern: 'song', category: 'download' }, at); await sleep(1200); await s.conn.sendMessage('x@s', { audio: 'a' }); await s.end(); assert.deepEqual(c.log.map(x => x.audio), ['a'], 'gaane se pehle koi faltu message nahi');
     // chup command aur crash
-    c = make(); s = live(c, {}, {}, cmd, at); await sleep(1200); await s.end(); assert.match(c.log.at(-1).text, /Ho gaya/);
+    c = make(); s = live(c, {}, {}, cmd, at); await sleep(1200); await s.end(); assert.match(c.log.at(-1).text, /Done/);
     c = make(); s = live(c, {}, {}, cmd, at); await s.end('toot gaya'); assert.match(c.log.at(-1).text, /toot gaya/);
     // tag seedha jata hai, off par animation nahi
     c = make(); s = live(c, {}, {}, { pattern: 'tagall', category: 'group' }, at); await s.conn.sendMessage('x@s', { text: '@1', mentions: ['1@s'] }); await s.end(); assert.equal(c.log.length, 1); assert.deepEqual(c.log[0].mentions, ['1@s']);
@@ -285,4 +285,23 @@ test('live design: loader chalta hai, wahi message jawab banta hai, frame lagta 
     // purana frame naye design mein, do dafa lagane se kharab nahi hota
     const old = '╭────────────────────◇\n│  ✿ ⚙️ SETTINGS ✿\n│  ✿━━━━━━━━━━━━━━━✿\n│  ✿ Prefix: .\n╰────────────────────○\n\n> 👑 𝗕𝗢𝗦𝗦 𝗠𝗗 𝗠𝗜𝗡𝗜 👑', neu = dress(old), body = x => x.split('\n\n>')[0];
     assert.equal(body(neu), '╔══❰ ⚙️ 𝗦𝗘𝗧𝗧𝗜𝗡𝗚𝗦 ❱══⬣\n║ Prefix: .\n╚══════════════════⬣'); assert.equal(body(dress(neu)), body(neu)); assert.match(frame('salam'), /║ salam/); assert.equal(dress('saada'), 'saada');
+});
+
+test('group: disappearing messages wala message parha jata hai, group ki chabiyan restart ke baad bachti hain', async t => {
+    const fs = require('fs'), os = require('os'), path = require('path'), { pack, unpack } = require('../lib/keyStore');
+    const { files, nums: [n] } = seed(1), bot = await startBot(newDb(files), ++port); t.after(bot.stop); await bot.login();
+    await bot.until(x => x.users[0]?.status === 'online'); await bot.tell({ cmd: 'spy', number: n });
+    for (const wrap of [false, true]) { bot.sent.length = 0; await bot.tell({ cmd: 'message', number: n, text: '.runtime', group: '1203630000@g.us', wrap }); await bot.still(); assert.equal(bot.screen().length, 1, `lifafa ${wrap}`); }
+    // asli Signal library: chabi ke baghair group ka message nahi khulta, wapas aye to khulta hai
+    const lib = path.join(__dirname, '../node_modules/@whiskeysockets/baileys/lib'), { makeLibSignalRepository } = await import(`${lib}/Signal/libsignal.js`), { useMultiFileAuthState, addTransactionCapability } = await import(`${lib}/index.js`);
+    const log = require('pino')({ level: 'silent' }), root = fs.mkdtempSync(path.join(os.tmpdir(), 'keys-'));
+    const open = async d => { const { state, saveCreds } = await useMultiFileAuthState(path.join(root, d)); await saveCreds(); return { creds: state.creds, repo: makeLibSignalRepository({ creds: state.creds, keys: addTransactionCapability(state.keys, log, { maxCommitRetries: 3, delayBetweenTriesMs: 10 }) }, log) }; };
+    const group = '1203630000@g.us', who = '923001112223@s.whatsapp.net', me = '923004445556:7@s.whatsapp.net', a = await open('a'), b = await open('b');
+    const say = x => a.repo.encryptGroupMessage({ group, meId: who, data: Buffer.from(x) }), read = (r, e) => r.decryptGroupMessage({ group, authorJid: who, msg: e.ciphertext }).then(x => Buffer.from(x).toString());
+    const first = await say('.menu'); await b.repo.processSenderKeyDistributionMessage({ item: { groupId: group, axolotlSenderKeyDistributionMessage: first.senderKeyDistributionMessage }, authorJid: who }); assert.equal(await read(b.repo, first), '.menu');
+    await b.repo.encryptGroupMessage({ group, meId: me, data: Buffer.from('jawab') }); b.creds.me = { id: me };
+    const saved = JSON.parse(JSON.stringify(await pack(path.join(root, 'b'), b.creds))), next = await say('.ping');
+    await assert.rejects(read((await open('c')).repo, next)); // purana haal
+    const d = await open('d'); assert.equal(await unpack(path.join(root, 'd'), { registrationId: -1 }, saved), 0, 'doosri pairing ki chabi nahi lagti');
+    assert.equal(await unpack(path.join(root, 'd'), b.creds, saved), 1, 'sirf doosre ki chabi, bot ki apni nahi'); assert.equal(await read(d.repo, next), '.ping');
 });

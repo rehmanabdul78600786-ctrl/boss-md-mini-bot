@@ -279,10 +279,10 @@ mishu({
 
     try {
       await mishu.groupParticipantsUpdate(from, [mishu.user.id], "promote");
-      reply(`✅ *Bot ko admin banaya gaya!*\n\n🌸 Ab aap use kar sakte hain:\n• .promote @user\n• .demote @admin\n• .kick @user\n• .add @user\n\n💖 Powered by BOSS MD MINI`);
+      reply(`✅ *Bot is now an admin!*\n\n🌸 You can now use:\n• .promote @user\n• .demote @admin\n• .kick @user\n• .add @user\n\n💖 Powered by BOSS MD MINI`);
     } catch (err) {
       if (err.message.includes("not authorized")) {
-        reply(`🌸 Bot ko admin nahi bana paaye.\n\n✳️ *Karan:* Aapke paas permission nahi hai bot ko admin banane ka.\n\n✳️ *Manual tarika:*\n1. Group settings mein jao\n2. "Group permissions" par click karo\n3. "Add members" mein jao\n4. Bot ko dhundo aur manually admin banao 💕`);
+        reply(`❌ Could not make the bot an admin. Only a group admin can do that.\n\n1. Open group info\n2. Tap the bot number in the members list\n3. Tap Make group admin`);
       } else {
         reply(`🌸 Failed to make bot admin: ${err.message} 💕`);
       }

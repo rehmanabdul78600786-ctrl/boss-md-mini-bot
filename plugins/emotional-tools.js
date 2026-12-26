@@ -5,15 +5,15 @@ const { funPic } = require('../lib/brand');
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const MOODS = {
-    happy: ['😄', ['😃', '😄', '😁', '😎', '🥳', '😹', '🌞', '🌈'], 'Boss khush, duniya khush.'],
-    heart: ['❤️', ['🖤', '💜', '💙', '💚', '💛', '💖', '💘', '❤️‍🔥'], 'Dil bara hai, jagah kam nahi.'],
-    angry: ['😡', ['😐', '😒', '😤', '😠', '😡', '🤬', '🌋', '🔥'], 'Boss ko gussa mat dilao.'],
-    sad: ['💔', ['🙂', '😕', '🥺', '😢', '😭', '💔', '🌧️', '😔'], 'Boss bhi insan hai.'],
-    shy: ['🙈', ['😳', '😊', '😶', '🙈', '🙊', '😳', '🫣', '🙈'], 'Itna mat dekho.'],
-    moon: ['🌙', ['🌑', '🌒', '🌓', '🌔', '🌕', '🌖', '🌗', '🌘', '🌑', '🌕'], 'Raat Boss ki hai.'],
-    confused: ['🤔', ['🤔', '😕', '😵', '🤷', '😵‍💫', '🤷‍♂️', '🧐', '🤔'], 'Samajh se bahar hai yeh.'],
-    hot: ['🔥', ['🌤️', '☀️', '🥵', '🌶️', '🔥', '🌋', '🔥', '😎'], 'Boss ka andaz hi garam hai.'],
-    nikal: ['🗿', ['🗿', '👀', '👉', '🚪', '🏃', '💨', '👋', '🗿'], 'Darwaza udhar hai. Pehli fursat mein.']
+    happy: ['😄', ['😃', '😄', '😁', '😎', '🥳', '😹', '🌞', '🌈'], 'Boss is happy, world is happy.'],
+    heart: ['❤️', ['🖤', '💜', '💙', '💚', '💛', '💖', '💘', '❤️‍🔥'], 'Big heart, room for everyone.'],
+    angry: ['😡', ['😐', '😒', '😤', '😠', '😡', '🤬', '🌋', '🔥'], 'Do not make the Boss angry.'],
+    sad: ['💔', ['🙂', '😕', '🥺', '😢', '😭', '💔', '🌧️', '😔'], 'Even a Boss has feelings.'],
+    shy: ['🙈', ['😳', '😊', '😶', '🙈', '🙊', '😳', '🫣', '🙈'], 'Stop staring.'],
+    moon: ['🌙', ['🌑', '🌒', '🌓', '🌔', '🌕', '🌖', '🌗', '🌘', '🌑', '🌕'], 'The night belongs to the Boss.'],
+    confused: ['🤔', ['🤔', '😕', '😵', '🤷', '😵‍💫', '🤷‍♂️', '🧐', '🤔'], 'This makes no sense.'],
+    hot: ['🔥', ['🌤️', '☀️', '🥵', '🌶️', '🔥', '🌋', '🔥', '😎'], 'Boss style is always hot.'],
+    nikal: ['🗿', ['🗿', '👀', '👉', '🚪', '🏃', '💨', '👋', '🗿'], 'The door is that way. Leave.']
 };
 const card = (name, icon, ...lines) => `${top(bold(`${icon} ${name.toUpperCase()}`))}\n║\n${lines.map(l => `║ ${l}`).join('\n')}\n║\n${LINE}`;
 

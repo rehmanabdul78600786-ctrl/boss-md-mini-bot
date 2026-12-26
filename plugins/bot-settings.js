@@ -369,14 +369,14 @@ mishu({
 
 // ✨ Live animation on/off (sirf apne number ke liye)
 mishu({
-    pattern: "animation", alias: ["live", "liveanimation"], desc: "Jawab ka live design on/off", category: "settings", react: "✨", filename: __filename
+    pattern: "animation", alias: ["live", "liveanimation"], desc: "Turn live animation on/off", category: "settings", react: "✨", filename: __filename
 }, async (conn, mek, m, { args, isOwner, reply, botNumber }) => {
     const { setQuiet, isQuiet } = require('../lib/live');
-    if (!isOwner) return reply('👑 Sirf Boss yeh badal sakta hai.');
+    if (!isOwner) return reply('👑 Only the Boss can change this.');
     const want = (args[0] || '').toLowerCase(), number = String(botNumber).replace(/\D/g, '');
-    if (!['on', 'off'].includes(want)) return reply(`✨ Live animation abhi *${isQuiet(number) ? 'off' : 'on'}* hai.\n\n.animation on\n.animation off`);
+    if (!['on', 'off'].includes(want)) return reply(`✨ Live animation is *${isQuiet(number) ? 'off' : 'on'}*.\n\n.animation on\n.animation off`);
     setQuiet(number, want === 'off');
-    return reply(want === 'on' ? '✨ Live animation on ho gaya.' : '✅ Live animation off. Ab jawab seedhe ayenge.');
+    return reply(want === 'on' ? '✨ Live animation is on.' : '✅ Live animation is off.');
 });
 
 console.log('🌸 BOSS MD MINI - Bot Commands Loaded! 💖');

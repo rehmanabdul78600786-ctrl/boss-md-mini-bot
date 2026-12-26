@@ -40,7 +40,7 @@ Module._load = function (id, ...rest) {
         m.create = o => create(o && o.baseURL === 'https://api.github.com' ? { ...o, adapter: github } : o);
         m.__mocked = true;
     }
-    if (id === '@whiskeysockets/baileys') return baileys || (baileys = { ...m, default: fakeSocket, delay: ms => new Promise(r => setTimeout(r, Math.min(ms, 40))) });
+    if (id === '@whiskeysockets/baileys') return baileys || (baileys = { ...m, default: fakeSocket, delay: ms => new Promise(r => setTimeout(r, ms >= 15000 ? ms : Math.min(ms, 40))) });
     return m;
 };
 
@@ -74,7 +74,7 @@ process.on('message', async m => {
         setTimeout(() => close(c, 515), 150);
     }
     if (m.cmd === 'close') close(c, m.code);
-    if (m.cmd === 'message') c.ev.emit('messages.upsert', { type: 'notify', messages: [{ key: { remoteJid: `${m.number}@s.whatsapp.net`, fromMe: true, id: m.mid || 'M' + Math.random().toString(36).slice(2) }, messageTimestamp: m.at || Math.floor(Date.now() / 1000), message: { conversation: m.text } }] });
+    if (m.cmd === 'message') c.ev.emit('messages.upsert', { type: 'notify', messages: [{ key: { remoteJid: m.group || `${m.number}@s.whatsapp.net`, participant: m.group && `${m.number}@s.whatsapp.net`, fromMe: true, id: m.mid || 'M' + Math.random().toString(36).slice(2) }, messageTimestamp: m.at || Math.floor(Date.now() / 1000), message: m.wrap ? { ephemeralMessage: { message: { extendedTextMessage: { text: m.text } } } } : { conversation: m.text } }] });
     if (m.cmd === 'spy') c.spy = true; // brandGuard ke baad jo bahar jata hai wahi dekhte hain
     if (m.cmd === 'github') { githubDown = m.down; slowGithub = m.slow || 0; }
     process.send({ ok: m.id, puts });
