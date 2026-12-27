@@ -238,7 +238,7 @@ mishu({
       messageText === keyword.toLowerCase()
     );
     
-    if (!hasExactKeywordOnly) return;
+    if (!hasExactKeywordOnly || !isReply) return; // aam baat mein "nice" likhne par bot na bole
 
     await handleViewOnce(client, mek, m, { 
         from, reply, quoted, isReply, repliedType, sender 

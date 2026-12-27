@@ -1,1408 +1,188 @@
-// ============================================
-// 🌸 BOSS MD MINI - GROUP COMMANDS (FIXED)
-// 👑 Developer: ᴀʙᴅᴜʟ ʀᴇʜᴍᴀɴ
-// 💖 Ultra-Fast Mode: ON
-// 🔧 FIXED: Bot self-kick prevention
-// ============================================
-
+// Group commands. Har command ki ijazat yahan table mein hai: 'admin' = group admin ya Boss, 'boss' = sirf Boss, 'any' = sab. bot:true = bot ka admin hona zaroori.
 const { mishu } = require('../mishu');
-const config = require('../settings');
-const { sleep } = require('../lib/functions');
-const { isUrl } = require('../lib/functions');
+const config = require('../config');
+const S = require('../lib/groupStore');
+const { user } = require('../lib/groupWatch');
+const { warn, RULES, BAD, tag, forget } = require('../lib/guard');
+const { bossBox } = require('../lib/design');
+const { pic } = require('../lib/brand');
+const { toWhatsApp } = require('../lib/phone');
 
-// ============================================
-// 🔧 HELPER: GET TARGET USERS
-// ============================================
-function getTargetUsers(mek, m, mentionedJid) {
-    let users = [];
-    
-    // 1. Check mentionedJid (direct from command)
-    if (mentionedJid && mentionedJid.length > 0) {
-        users = mentionedJid;
-    }
-    
-    // 2. Check from message contextInfo (mentions in text)
-    if (users.length === 0 && m.message?.extendedTextMessage?.contextInfo?.mentionedJid) {
-        users = m.message.extendedTextMessage.contextInfo.mentionedJid;
-    }
-    
-    // 3. Check quoted message
-    if (users.length === 0 && mek.quoted && mek.quoted.sender) {
-        users = [mek.quoted.sender];
-    }
-    
-    // 4. Check from quoted message in contextInfo
-    if (users.length === 0 && m.message?.extendedTextMessage?.contextInfo?.quotedMessage) {
-        const quotedSender = m.message.extendedTextMessage.contextInfo.participant;
-        if (quotedSender) {
-            users = [quotedSender];
+const P = config.PREFIX || '.';
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const owners = [].concat(config.OWNER_NUMBER || []).map(user);
+const ids = p => [p.id, p.lid, p.phoneNumber].filter(Boolean).map(user);
+const phone = p => [p.phoneNumber, p.id].find(x => x && !x.endsWith('@lid'));
+
+function group(pattern, alias, desc, react, need, bot, run, category = 'group') {
+    mishu({ pattern, alias, desc, react, category, filename: __filename }, async (conn, mek, m, ctx) => {
+        const { from, reply, isGroup, isAdmins, isBotAdmins, isOwner, participants, botNumber } = ctx;
+        if (!isGroup) return reply('👥 This command works in groups only.');
+        if (need === 'admin' && !isAdmins && !isOwner) return reply('👑 Only group admins can use this.');
+        if (need === 'boss' && !isOwner) return reply('👑 Only the Boss can use this.');
+        if (bot && !isBotAdmins) return reply('🛡️ Make me a group admin first, then try again.');
+        const number = String(botNumber).replace(/\D/g, ''), me = [conn.user?.id, conn.user?.lid, conn.authState?.creds?.me?.lid].filter(Boolean).map(user);
+        // Bot aur Boss ko koi command nikal ya utaar nahi sakti, chahe WhatsApp unhein number se likhe ya lid se
+        const safe = p => ids(p).some(x => me.includes(x) || owners.includes(x) || x === number);
+        const find = jid => participants.find(p => ids(p).includes(user(jid))) || { id: jid };
+        const targets = () => [...new Map([...(m.mentionedJid || []), ...(m.mentionedJid?.length || !m.quoted?.participant ? [] : [m.quoted.participant])].map(find).map(p => [p.id, p])).values()];
+        const say = (title, lines, mentions = []) => conn.sendMessage(from, { text: bossBox(title, [].concat(lines)), mentions }, { quoted: mek });
+        try { await run({ ...ctx, conn, mek, m, number, safe, find, targets, say, cfg: S.get(number, from), set: x => S.set(number, from, x) }); } catch (e) {
+            const why = String(e?.message || e);
+            console.error(`[${pattern}]`, why);
+            await reply(/not-authorized|forbidden|403/i.test(why) ? '🛡️ WhatsApp refused. Make me a group admin first.' : /rate|429/i.test(why) ? '⏳ Too fast for WhatsApp. Wait a minute and try again.' : `❌ ${why}`);
         }
-    }
-    
-    return users;
+    });
 }
+// WhatsApp har member ka alag jawab deta hai: kuch ho gaye, kuch nahi
+async function change(conn, from, list, action) {
+    const res = await conn.groupParticipantsUpdate(from, list.map(p => p.id), action), good = [], bad = [];
+    list.forEach((p, i) => { const s = String(res?.[i]?.status || '200'); (s === '200' ? good : bad).push({ ...p, status: s }); });
+    return { good, bad };
+}
+const act = (action, title, done) => async ({ conn, from, targets, safe, say, reply, command }) => {
+    const all = targets(), list = action === 'promote' ? all : all.filter(p => !safe(p));
+    if (!all.length) return reply(`👤 Tag someone or reply to their message.\nExample: ${P}${command} @user`);
+    if (!list.length) return reply('👑 I will not do that to the Boss.');
+    const { good, bad } = await change(conn, from, list, action);
+    await say(title, [...good.map(p => `✅ ${tag(p.id)} ${done}`), ...bad.map(p => `❌ ${tag(p.id)} ${p.status === '409' ? 'already done' : 'WhatsApp refused'}`)], list.map(p => p.id));
+};
+group('kick', ['k', 'remove'], 'Remove a member', '🚪', 'admin', true, act('remove', '🚪 KICK', 'removed'));
+group('promote', ['p', 'giveadmin', 'makeadmin'], 'Make a member admin', '⬆️', 'admin', true, act('promote', '⬆️ PROMOTE', 'is now an admin'));
+group('demote', ['d', 'dismiss', 'removeadmin'], 'Remove admin rights', '⬇️', 'admin', true, act('demote', '⬇️ DEMOTE', 'is no longer an admin'));
 
-// ============================================
-// 🚫 KICK COMMAND (FIXED - Bot Self-Kick Prevention)
-// ============================================
-mishu({
-  pattern: "kick",
-  alias: ["k", "remove"],
-  desc: "🌸 Remove a user from the group",
-  category: "group",
-  react: "🌸",
-  filename: __filename
-}, async (mishu, mek, m, {
-  from,
-  isGroup,
-  quoted,
-  reply,
-  mentionedJid,
-  sender,
-  isOwner,
-  isCreator,
-  isAdmins,
-  isBotAdmins
-}) => {
-  try {
-    if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-    if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Boss can use this! 👑");
-    if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
-
-    let users = getTargetUsers(mek, m, mentionedJid);
-
-    if (users.length === 0) {
-      return reply("🌸 Please mention or quote a user to remove!\nExample: .kick @user 💕");
-    }
-
-    users = [...new Set(users.filter(user => user && user.includes('@')))];
-    if (users.length === 0) return reply("🌸 Couldn't determine target user! 💕");
-
-    // 🔧 FIX: Get bot JID and remove it from users array
-    const botJid = mishu.user.id;
-    const botNumber = botJid.split(':')[0].split('@')[0];
-    
-    // 🔧 FIX: Filter out bot's JID from users
-    users = users.filter(user => {
-        const userNumber = user.split('@')[0];
-        return user !== botJid && userNumber !== botNumber;
-    });
-
-    // 🔧 FIX: Also filter out owner's JID if trying to remove owner
-    const owners = [].concat(config.OWNER_NUMBER);
-    users = users.filter(user => {
-        const userNumber = user.split('@')[0];
-        return !owners.includes(userNumber);
-    });
-
-    if (users.length === 0) {
-      return reply("🌸 Cannot remove bot or owner! 💕");
-    }
-
-    if (users.includes(sender) && !isOwner && !isCreator) {
-      return reply("🌸 You can't kick yourself! 💕");
-    }
-
-    try {
-      await mishu.groupParticipantsUpdate(from, users, "remove");
-      
-      if (users.length === 1) {
-        reply(`✅ Successfully removed @${users[0].split('@')[0]} from group.`, { mentions: users });
-      } else {
-        reply(`✅ Successfully removed ${users.length} users from group.`, { mentions: users });
-      }
-    } catch (kickError) {
-      if (kickError.message.includes("not authorized") || kickError.message.includes("admin")) {
-        reply("🌸 Bot needs to be admin to kick users! Use: .botadmin 👑💖");
-      } else {
-        reply(`🌸 Failed to kick: ${kickError.message} 💕`);
-      }
-    }
-
-  } catch (err) {
-    console.error("🌸 Kick Error:", err);
-    reply(`🌸 Error: ${err.message} 💕`);
-  }
+group('add', ['adduser', 'addmember'], 'Add a number to the group', '➕', 'admin', true, async ({ conn, from, q, reply, say }) => {
+    const nums = (q.match(/\+?\d[\d\s-]{8,16}\d/g) || []).map(x => toWhatsApp(x)).filter(Boolean);
+    if (!nums.length) return reply(`📱 Write a number.\nExample: ${P}add 03001234567`);
+    const list = nums.map(n => ({ id: `${n}@s.whatsapp.net` })), { good, bad } = await change(conn, from, list, 'add');
+    const lines = [...good.map(p => `✅ ${tag(p.id)} added`), ...bad.map(p => `❌ ${tag(p.id)} ${p.status === '409' ? 'is already here' : p.status === '403' ? 'only allows invites' : 'could not be added'}`)];
+    if (bad.some(p => p.status === '403')) lines.push('', '🔗 Send them this link:', `https://chat.whatsapp.com/${await conn.groupInviteCode(from)}`);
+    await say('➕ ADD', lines, list.map(p => p.id));
 });
 
-// ============================================
-// 👑 PROMOTE COMMAND
-// ============================================
-mishu({
-  pattern: "promote",
-  alias: ["p", "giveadmin", "makeadmin"],
-  desc: "🌸 Promote a user to admin",
-  category: "group",
-  react: "🌸",
-  filename: __filename
-}, async (mishu, mek, m, {
-  from,
-  isGroup,
-  quoted,
-  reply,
-  mentionedJid,
-  sender,
-  isOwner,
-  isCreator,
-  isAdmins,
-  isBotAdmins
-}) => {
-  try {
-    if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-    if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Boss can use this! 👑");
-    if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
-
-    let users = getTargetUsers(mek, m, mentionedJid);
-
-    if (users.length === 0) {
-      return reply("🌸 Please mention or quote a user to promote!\nExample: .promote @user 💕");
-    }
-
-    users = [...new Set(users.filter(user => user && user.includes('@')))];
-    if (users.length === 0) return reply("🌸 Couldn't determine target user! 💕");
-
-    try {
-      await mishu.groupParticipantsUpdate(from, users, "promote");
-      
-      if (users.length === 1) {
-        reply(`✅ Successfully promoted @${users[0].split('@')[0]} to admin.`, { mentions: users });
-      } else {
-        reply(`✅ Successfully promoted ${users.length} users to admin.`, { mentions: users });
-      }
-    } catch (promoteError) {
-      if (promoteError.message.includes("not authorized") || promoteError.message.includes("admin")) {
-        reply("🌸 Bot needs to be admin to promote users! Use: .botadmin 👑💖");
-      } else if (promoteError.message.includes("already")) {
-        reply("🌸 User is already an admin! 💕");
-      } else {
-        reply(`🌸 Failed to promote: ${promoteError.message} 💕`);
-      }
-    }
-
-  } catch (err) {
-    console.error("🌸 Promote Error:", err);
-    reply(`🌸 Error: ${err.message} 💕`);
-  }
+// ---------- Tag ----------
+group('tagall', ['gc_tagall', 'mentionall', 'everyone'], 'Tag every member', '📢', 'admin', false, ({ conn, from, mek, q, participants }) =>
+    conn.sendMessage(from, { text: bossBox('📢 EVERYONE', [`📝 ${q || 'Attention please!'}`, '', ...participants.map(p => `${p.admin ? '👑' : '◈'} ${tag(p.id)}`), '', `👥 ${participants.length} members`]), mentions: participants.map(p => p.id) }, { quoted: mek }));
+group('tagadmins', ['gc_tagadmins', 'admins'], 'Tag the admins', '👑', 'any', false, ({ q, participants, say }) => {
+    const a = participants.filter(p => p.admin);
+    return say('👑 ADMINS', [`📝 ${q || 'Admins, please check.'}`, '', ...a.map(p => `👑 ${tag(p.id)}`)], a.map(p => p.id));
+});
+group('hidetag', ['htag', 'notify'], 'Notify everyone without showing the tags', '🔔', 'admin', false, async ({ conn, from, q, participants, quotedMessage, reply }) => {
+    const mentions = participants.map(p => p.id), text = q || quotedMessage?.conversation || quotedMessage?.extendedTextMessage?.text;
+    if (!text) return reply(`📝 Write a message.\nExample: ${P}hidetag Meeting at 9`);
+    await conn.sendMessage(from, { text, mentions });
 });
 
-// ============================================
-// ⬇️ DEMOTE COMMAND
-// ============================================
-mishu({
-  pattern: "demote",
-  alias: ["d", "dismiss", "removeadmin"],
-  desc: "🌸 Demote a group admin",
-  category: "group",
-  react: "🌸",
-  filename: __filename
-}, async (mishu, mek, m, {
-  from,
-  isGroup,
-  quoted,
-  reply,
-  mentionedJid,
-  sender,
-  isOwner,
-  isCreator,
-  isAdmins,
-  isBotAdmins
-}) => {
-  try {
-    if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-    if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Boss can use this! 👑");
-    if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
+// ---------- Group settings ----------
+const setting = (value, title, line) => async ({ conn, from, say }) => { await conn.groupSettingUpdate(from, value); await say(title, line); };
+group('mute', ['close', 'closegc'], 'Only admins can send messages', '🔇', 'admin', true, setting('announcement', '🔇 GROUP CLOSED', 'Only admins can send messages now.'));
+group('unmute', ['open', 'opengc'], 'Everyone can send messages', '🔊', 'admin', true, setting('not_announcement', '🔊 GROUP OPEN', 'Everyone can send messages now.'));
+group('lockgc', ['lock'], 'Only admins can edit group info', '🔒', 'admin', true, setting('locked', '🔒 INFO LOCKED', 'Only admins can change the name, photo and description.'));
+group('unlockgc', ['unlock'], 'Everyone can edit group info', '🔓', 'admin', true, setting('unlocked', '🔓 INFO UNLOCKED', 'Everyone can change the name, photo and description.'));
+group('updategname', ['upgname', 'gname', 'setname'], 'Change the group name', '📛', 'admin', true, async ({ conn, from, q, reply, say }) => { if (!q) return reply('📛 Write the new name.'); await conn.groupUpdateSubject(from, q.slice(0, 100)); await say('📛 NAME CHANGED', q.slice(0, 100)); });
+group('updategdesc', ['upgdesc', 'gdesc', 'setdesc'], 'Change the group description', '📜', 'admin', true, async ({ conn, from, q, reply, say }) => { if (!q) return reply('📜 Write the new description.'); await conn.groupUpdateDescription(from, q); await say('📜 DESCRIPTION CHANGED', 'Saved.'); });
+group('setgpic', ['setgcpp', 'gpic', 'setgpp'], 'Change the group photo (reply to a photo)', '🖼️', 'admin', true, async ({ conn, from, quoted, reply, say }) => {
+    if (quoted?.type !== 'image') return reply('🖼️ Reply to a photo with this command.');
+    const img = await quoted.download(); if (!img) return reply('❌ Could not open that photo.');
+    await conn.updateProfilePicture(from, img); await say('🖼️ PHOTO CHANGED', 'The group has a new look.');
+});
+group('disappear', ['ephemeral', 'vanish'], 'Disappearing messages: off, 24h, 7d or 90d', '⏳', 'admin', true, async ({ conn, from, args, reply, say }) => {
+    const t = { off: 0, '24h': 86400, '7d': 604800, '90d': 7776000 }[(args[0] || '').toLowerCase()];
+    if (t === undefined) return reply(`⏳ Choose one:\n${P}disappear 24h\n${P}disappear 7d\n${P}disappear 90d\n${P}disappear off`);
+    await conn.groupToggleEphemeral(from, t); await say('⏳ DISAPPEARING', t ? `Messages vanish after ${args[0]}.` : 'Turned off.');
+});
+group('invite', ['glink', 'grouplink', 'link'], 'Get the group link', '🔗', 'admin', true, async ({ conn, from, say }) => say('🔗 GROUP LINK', `https://chat.whatsapp.com/${await conn.groupInviteCode(from)}`));
+group('revoke', ['revokegrouplink', 'resetglink', 'revokelink'], 'Reset the group link', '♻️', 'admin', true, async ({ conn, from, say }) => { const c = await conn.groupRevokeInvite(from); await say('♻️ LINK RESET', ['The old link is dead.', ...(c ? [`https://chat.whatsapp.com/${c}`] : [])]); });
+group('ginfo', ['groupinfo', 'gcinfo'], 'Group information', 'ℹ️', 'any', false, async ({ conn, from, mek, participants, groupMetadata: g }) => {
+    const admins = participants.filter(p => p.admin), boss = g.owner || admins[0]?.id;
+    const caption = bossBox('👥 GROUP INFO', [`📛 *Name:* ${g.subject}`, `👥 *Members:* ${participants.length}`, ...(boss ? [`🤴 *Creator:* ${tag(boss)}`] : []), ...(g.creation ? [`📅 *Created:* ${new Date(g.creation * 1000).toLocaleDateString('en-GB', { timeZone: 'Asia/Karachi' })}`] : []), `💬 *Messages:* ${g.announce ? 'admins only' : 'everyone'}`, '', `👑 *Admins (${admins.length})*`, ...admins.slice(0, 30).map(p => `◈ ${tag(p.id)}`), ...(g.desc ? ['', `📜 ${String(g.desc).slice(0, 300)}`] : [])]);
+    const url = await conn.profilePictureUrl(from, 'image').catch(() => null);
+    await conn.sendMessage(from, { image: { url: url || pic() }, caption, mentions: [...admins.map(p => p.id), ...(boss ? [boss] : [])] }, { quoted: mek });
+});
+group('admincheck', ['checkadmin', 'admintest', 'botadmin'], 'Check who is admin', '🔍', 'any', false, ({ sender, isAdmins, isBotAdmins, isOwner, participants, say }) =>
+    say('🔍 ADMIN CHECK', [`👤 You: ${tag(sender)}`, `👑 Boss: ${isOwner ? '✅' : '❌'}`, `🛡️ Bot Admin: ${isBotAdmins ? '✅' : '❌'}`, `⭐ You Admin: ${isAdmins ? '✅' : '❌'}`, `👥 Members: ${participants.length}`, ...(isBotAdmins ? [] : ['', 'To make me admin: Group info > my number > Make group admin'])], [sender]));
 
-    let users = getTargetUsers(mek, m, mentionedJid);
-
-    if (users.length === 0) {
-      return reply("🌸 Please mention or quote an admin to demote!\nExample: .demote @admin 💕");
-    }
-
-    users = [...new Set(users.filter(user => user && user.includes('@')))];
-    if (users.length === 0) return reply("🌸 Couldn't determine target user! 💕");
-
-    try {
-      await mishu.groupParticipantsUpdate(from, users, "demote");
-      
-      if (users.length === 1) {
-        reply(`✅ Successfully demoted @${users[0].split('@')[0]} from admin.`, { mentions: users });
-      } else {
-        reply(`✅ Successfully demoted ${users.length} admins.`, { mentions: users });
-      }
-    } catch (demoteError) {
-      if (demoteError.message.includes("not authorized") || demoteError.message.includes("admin")) {
-        reply("🌸 Bot needs to be admin to demote users! Use: .botadmin 👑💖");
-      } else if (demoteError.message.includes("not admin")) {
-        reply("🌸 User is not an admin! 💕");
-      } else {
-        reply(`🌸 Failed to demote: ${demoteError.message} 💕`);
-      }
-    }
-
-  } catch (err) {
-    console.error("🌸 Demote Error:", err);
-    reply(`🌸 Error: ${err.message} 💕`);
-  }
+// ---------- Join requests ----------
+group('requestlist', ['requests'], 'Pending join requests', '📋', 'admin', true, async ({ conn, from, reply, say }) => { const r = await conn.groupRequestParticipantsList(from); if (!r?.length) return reply('📋 No pending requests.'); await say(`📋 REQUESTS (${r.length})`, r.slice(0, 50).map((x, i) => `${i + 1}. ${tag(x.jid)}`), r.map(x => x.jid)); });
+for (const [name, how, done, icon] of [['acceptall', 'approve', 'accepted', '✅'], ['rejectall', 'reject', 'rejected', '🚫']]) group(name, [], `${name === 'acceptall' ? 'Accept' : 'Reject'} every join request`, icon, 'admin', true, async ({ conn, from, reply, say }) => {
+    const r = await conn.groupRequestParticipantsList(from); if (!r?.length) return reply('📋 No pending requests.');
+    await conn.groupRequestParticipantsUpdate(from, r.map(x => x.jid), how); await say(`${icon} REQUESTS`, `${r.length} ${done}.`);
 });
 
-// ============================================
-// 🤖 BOT ADMIN COMMAND
-// ============================================
-mishu({
-  pattern: "botadmin",
-  alias: ["makebotadmin", "giveadminbot", "adminbot"],
-  desc: "🌸 Make bot admin in group",
-  category: "group",
-  react: "🌸",
-  filename: __filename
-}, async (mishu, mek, m, {
-  from,
-  isGroup,
-  reply,
-  isOwner,
-  isCreator,
-  isAdmins
-}) => {
-  try {
-    if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-    if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Boss can use this! 👑");
+// ---------- Bari commands: pehle ginti dikhati hain, phir "confirm" mangti hain ----------
+const purge = (title, pick) => async ctx => {
+    const { conn, from, args, command, participants, safe, say, reply } = ctx, sure = args[args.length - 1]?.toLowerCase() === 'confirm', code = (args[0] || '').replace(/\D/g, '');
+    if (command === 'out' && !code) return reply(`🌍 Write a country code.\nExample: ${P}out 92`);
+    const list = participants.filter(p => !safe(p) && pick(p, code));
+    if (!list.length) return reply('👥 Nobody to remove.');
+    if (!sure) return say(title, [`⚠️ This removes *${list.length}* members.`, 'It cannot be undone.', '', `To go ahead: *${P}${command}${code ? ` ${code}` : ''} confirm*`]);
+    await say(title, `Removing ${list.length} members...`);
+    let done = 0;
+    for (let i = 0; i < list.length; i += 5) { done += await change(conn, from, list.slice(i, i + 5), 'remove').then(r => r.good.length).catch(() => 0); await wait(2500); }
+    await say(title, `✅ Removed ${done} of ${list.length}.`);
+};
+group('removemembers', ['kickall', 'endgc', 'endgroup'], 'Remove every non-admin', '⛔', 'boss', true, purge('⛔ REMOVE MEMBERS', p => !p.admin));
+group('removeadmins', ['kickadmins', 'kickall3', 'deladmins'], 'Remove every other admin', '⛔', 'boss', true, purge('⛔ REMOVE ADMINS', p => p.admin));
+group('removeall2', ['kickall2', 'endgc2', 'endgroup2'], 'Remove everyone except Boss and bot', '⛔', 'boss', true, purge('⛔ REMOVE ALL', () => true));
+group('out', ['ck', 'countrykick'], 'Remove numbers of one country code', '🌍', 'boss', true, purge('🌍 COUNTRY KICK', (p, code) => !p.admin && phone(p) && user(phone(p)).startsWith(code)));
 
-    try {
-      const groupMetadata = await mishu.groupMetadata(from);
-      const botParticipant = groupMetadata.participants.find(p => p.id === mishu.user.id);
-      if (botParticipant && botParticipant.admin) {
-        return reply("✅ Bot is already admin in this group!");
-      }
-    } catch (e) {
-      console.log("🌸 Could not fetch group metadata, trying to promote bot...");
-    }
-
-    try {
-      await mishu.groupParticipantsUpdate(from, [mishu.user.id], "promote");
-      reply(`✅ *Bot is now an admin!*\n\n🌸 You can now use:\n• .promote @user\n• .demote @admin\n• .kick @user\n• .add @user\n\n💖 Powered by BOSS MD MINI`);
-    } catch (err) {
-      if (err.message.includes("not authorized")) {
-        reply(`❌ Could not make the bot an admin. Only a group admin can do that.\n\n1. Open group info\n2. Tap the bot number in the members list\n3. Tap Make group admin`);
-      } else {
-        reply(`🌸 Failed to make bot admin: ${err.message} 💕`);
-      }
-    }
-
-  } catch (err) {
-    console.error("🌸 Bot Admin Error:", err);
-    reply(`🌸 Error: ${err.message} 💕`);
-  }
+group('leave', ['left', 'leftgc', 'leavegc'], 'Bot leaves the group', '👋', 'boss', false, async ({ conn, from, say }) => { await say('👋 GOODBYE', 'The Boss calls. Take care everyone.'); await wait(1500); await conn.groupLeave(from); }, 'owner');
+mishu({ pattern: 'join', alias: ['joinme', 'f_join'], desc: 'Join a group by link', category: 'owner', react: '🔗', filename: __filename }, async (conn, mek, m, { q, quotedMessage, isOwner, reply }) => {
+    if (!isOwner) return reply('👑 Only the Boss can use this.');
+    const code = /chat\.whatsapp\.com\/(?:invite\/)?([\w-]{15,})/.exec(`${q} ${quotedMessage?.conversation || quotedMessage?.extendedTextMessage?.text || ''}`)?.[1];
+    if (!code) return reply(`🔗 Send a group link.\nExample: ${P}join https://chat.whatsapp.com/...`);
+    try { await conn.groupAcceptInvite(code); await reply('✅ Joined the group.'); } catch (e) { await reply(`❌ Could not join: ${e.message}`); }
+});
+mishu({ pattern: 'newgc', alias: ['creategroup', 'makegc'], desc: 'Create a group', category: 'owner', react: '🏗️', filename: __filename }, async (conn, mek, m, { q, isOwner, reply }) => {
+    if (!isOwner) return reply('👑 Only the Boss can use this.');
+    const [name, list] = q.split(';'), nums = (list || '').split(',').map(x => toWhatsApp(x)).filter(Boolean);
+    if (!name?.trim() || !nums.length) return reply(`🏗️ Example: ${P}newgc My Group;03001234567,03007654321`);
+    try { const g = await conn.groupCreate(name.trim(), nums.map(n => `${n}@s.whatsapp.net`)); await reply(`✅ *${name.trim()}* is ready.\nhttps://chat.whatsapp.com/${await conn.groupInviteCode(g.id)}`); } catch (e) { await reply(`❌ ${e.message}`); }
 });
 
-// ============================================
-// ➕ ADD COMMAND
-// ============================================
-mishu({
-  pattern: "add",
-  alias: ["adduser", "addmember"],
-  desc: "🌸 Add user to group",
-  category: "group",
-  react: "🌸",
-  filename: __filename
-}, async (mishu, mek, m, {
-  from,
-  isGroup,
-  reply,
-  isOwner,
-  isCreator,
-  isAdmins,
-  isBotAdmins,
-  args = [],
-  mentionedJid,
-  text,
-  body
-}) => {
-  try {
-    if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-    if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Boss can use this! 👑");
-    if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
-
-    let users = getTargetUsers(mek, m, mentionedJid);
-
-    if (users.length === 0 && text) {
-      const textString = String(text || "").trim();
-      const directNumbers = textString.match(/\d{10,15}/g);
-      if (directNumbers) {
-        users = directNumbers.map(num => {
-          let cleanNum = num.replace(/\D/g, '');
-          if (cleanNum.startsWith('3')) {
-            cleanNum = '92' + cleanNum;
-          }
-          if (cleanNum.length >= 10) {
-            return cleanNum + '@s.whatsapp.net';
-          }
-          return null;
-        }).filter(Boolean);
-      }
+// ---------- Hifazat: on / kick / off ----------
+const toggles = { antilink: ['al', 'nolink'], antibad: ['antibadword', 'antib'], antisticker: ['nosticker'], antiviewonce: ['antivv', 'antionce'], antitag: ['antimention'], antispam: ['antiflood'] };
+for (const [name, alias] of Object.entries(toggles)) group(name, alias, `${RULES[name][1]} (on, kick, off)`, RULES[name][0], 'admin', true, async ({ args, cfg, set, say, reply }) => {
+    const [a, w] = args.map(x => x.toLowerCase());
+    if (name === 'antibad' && ['add', 'remove', 'del'].includes(a)) {
+        if (!w) return reply(`🤬 Example: ${P}antibad ${a} word`);
+        const words = (cfg.words || []).filter(x => x !== w); if (a === 'add') words.push(w);
+        set({ words }); return say('🤬 BAD WORDS', `${a === 'add' ? 'Added' : 'Removed'}. ${BAD.size + words.length} words in the list.`);
     }
+    if (['on', 'kick', 'off'].includes(a)) set({ [name]: a === 'off' ? null : a });
+    const now = ['on', 'kick', 'off'].includes(a) ? a : cfg[name] || 'off';
+    await say(`${RULES[name][0]} ${name.toUpperCase()}`, [`${now === 'off' ? '🔴 Off' : now === 'kick' ? '🟢 On: delete and remove' : '🟢 On: delete and warn'}`, '', `${P}${name} on    delete + warning`, `${P}${name} kick  delete + remove`, `${P}${name} off`]);
+});
+group('guard', ['protection', 'groupsettings', 'antilinkstatus', 'alstatus'], 'See all protection in this group', '🛡️', 'any', false, ({ cfg, isBotAdmins, say }) =>
+    say('🛡️ BOSS GUARD', [...Object.keys(toggles).map(k => `${cfg[k] ? '🟢' : '🔴'} ${RULES[k][0]} ${P}${k}${cfg[k] === 'kick' ? ' (kick)' : ''}`), '', `${cfg.welcome ? '🟢' : '🔴'} 👋 ${P}welcome`, `${cfg.goodbye ? '🟢' : '🔴'} 🚪 ${P}goodbye`, `⚠️ Members with warnings: ${Object.keys(cfg.warns || {}).length}`, ...(isBotAdmins ? [] : ['', '🛡️ Make me admin, or protection cannot work.'])]));
 
-    if (users.length === 0 && body) {
-      const bodyString = String(body);
-      const numbers = bodyString.match(/\d{10,15}/g);
-      if (numbers) {
-        users = numbers.map(num => {
-          let cleanNum = num.replace(/\D/g, '');
-          if (cleanNum.startsWith('3')) {
-            cleanNum = '92' + cleanNum;
-          }
-          return cleanNum + '@s.whatsapp.net';
-        }).filter(num => num.length >= 10);
-      }
-    }
-
-    if (users.length === 0) {
-      return reply(`🌸 Please mention users or provide phone numbers!\n\nExamples:\n• .add @user (mention someone)\n• .add 923001234567\n• .add 3001234567\n• .add @user1 @user2 💕`);
-    }
-
-    users = [...new Set(users)];
-    const validUsers = users.filter(user => {
-      const num = user.split('@')[0];
-      return num.length >= 10 && num.length <= 16;
-    });
-
-    if (validUsers.length === 0) {
-      return reply("🌸 Invalid phone numbers! Please provide valid 10-16 digit numbers. 💕");
-    }
-
-    try {
-      await mishu.groupParticipantsUpdate(from, validUsers, "add");
-      reply(`✅ ${validUsers.length} user(s) added to the group.\n\nAdded: ${validUsers.map(u => u.split('@')[0]).join(', ')}`);
-    } catch (addError) {
-      if (addError.message.includes("not authorized") || addError.message.includes("admin")) {
-        reply("🌸 Bot needs to be admin to add users! Use: .botadmin 👑💖");
-      } else if (addError.message.includes("not in contacts")) {
-        reply("🌸 Some users are not in your contacts. Please add them to your WhatsApp contacts first. 💕");
-      } else if (addError.message.includes("invite")) {
-        reply("🌸 Cannot add users. Group may have restrictions or users have privacy settings. 💕");
-      } else {
-        reply(`🌸 Failed to add user: ${addError.message} 💕`);
-      }
-    }
-
-  } catch (err) {
-    console.error("🌸 Add Error:", err);
-    reply(`🌸 Error: ${err.message || "Check the numbers and try again"} 💕`);
-  }
+// ---------- Warnings, rules, welcome ----------
+group('warn', ['warning'], 'Warn a member, third warning removes', '⚠️', 'admin', true, async ({ conn, number, from, targets, safe, q, reply }) => {
+    const p = targets()[0]; if (!p) return reply(`⚠️ Example: ${P}warn @user reason`);
+    if (safe(p) || p.admin) return reply('👑 I will not warn the Boss or an admin.');
+    await warn(conn, number, from, p.id, `📝 ${q.replace(/@\S+/g, '').trim() || 'Break the rules, face the Boss.'}`);
+});
+group('unwarn', ['resetwarnings', 'resetwarn', 'clearwarn', 'rw'], 'Clear the warnings of a member', '🧹', 'admin', false, async ({ targets, cfg, set, say, reply }) => {
+    const p = targets()[0]; if (!p) return reply(`🧹 Example: ${P}unwarn @user`);
+    const warns = { ...(cfg.warns || {}) }; ids(p).forEach(x => delete warns[x]); set({ warns }); await say('🧹 CLEAN', `${tag(p.id)} has no warnings now.`, [p.id]);
+});
+group('warnings', ['warnlist'], 'Members with warnings', '📋', 'any', false, ({ cfg, participants, say }) => {
+    const list = Object.entries(cfg.warns || {}).map(([id, n]) => [participants.find(p => ids(p).includes(id)), n]).filter(x => x[0]);
+    return say('⚠️ WARNINGS', list.length ? list.map(([p, n]) => `${tag(p.id)} ${n}/3`) : 'Everyone is clean.', list.map(x => x[0].id));
+});
+group('rules', ['grules'], 'Show the group rules', '📜', 'any', false, ({ cfg, say }) => say('📜 RULES', cfg.rules ? cfg.rules.split('\n') : `No rules yet. Admins: ${P}setrules your rules`));
+group('setrules', [], 'Write the group rules', '✍️', 'admin', false, async ({ body, set, say, reply }) => { const text = body.replace(/^\S+\s*/, '').trim(); if (!text) return reply(`✍️ Example: ${P}setrules 1. Respect everyone`); set({ rules: text.slice(0, 1500) }); await say('📜 RULES SAVED', text.slice(0, 1500).split('\n')); });
+for (const [name, alias, icon] of [['welcome', ['setwelcome'], '👋'], ['goodbye', ['setgoodbye'], '🚪']]) group(name, alias, `${name === 'welcome' ? 'Welcome new members' : 'Say goodbye to members who leave'} (on, off or your text)`, icon, 'admin', false, async ({ q, body, cfg, set, say }) => {
+    const a = q.trim().toLowerCase(), text = body.replace(/^\S+\s*/, '').trim();
+    if (a) set({ [name]: a === 'off' ? null : a === 'on' ? true : text.slice(0, 600) });
+    const now = a ? a !== 'off' : !!cfg[name];
+    await say(`${icon} ${name.toUpperCase()}`, [now ? '🟢 On' : '🔴 Off', '', `${P}${name} on`, `${P}${name} off`, `${P}${name} Hello @user, this is @group`]);
 });
 
-// ============================================
-// 📢 TAGALL COMMAND
-// ============================================
-mishu({
-  pattern: "tagall",
-  alias: ["gc_tagall", "mentionall"],
-  desc: "🌸 Tag all members",
-  category: "group",
-  react: "🌸",
-  filename: __filename
-}, async (mishu, mek, m, {
-  from,
-  participants,
-  reply,
-  isGroup,
-  body,
-  command
-}) => {
-  try {
-    if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-
-    let message = body.slice(body.indexOf(command) + command.length).trim();
-    if (!message) message = "🌸 Attention Everyone! 💖";
-
-    let text = `📢 *TAG ALL*\n\n📝 Message: ${message}\n\n`;
-    
-    participants.forEach((member, i) => {
-      text += `${i+1}. @${member.id.split('@')[0]}\n`;
-    });
-    
-    text += `\n✅ Total: ${participants.length} members`;
-
-    await mishu.sendMessage(from, {
-      text: text,
-      mentions: participants.map(p => p.id)
-    }, { quoted: mek });
-
-  } catch (err) {
-    console.error("🌸 TagAll Error:", err);
-    reply(`🌸 Error: ${err.message} 💕`);
-  }
+// ---------- Anti-delete: sirf Boss, message us ki apni chat mein ate hain ----------
+mishu({ pattern: 'antidelete', alias: ['antidel', 'ad'], desc: 'Send deleted messages to your own chat', category: 'settings', react: '🗑️', filename: __filename }, async (conn, mek, m, { args, isOwner, reply, botNumber }) => {
+    if (!isOwner) return reply('👑 Only the Boss can use this.');
+    const n = String(botNumber).replace(/\D/g, ''), a = (args[0] || '').toLowerCase();
+    if (['on', 'off'].includes(a)) { S.set(n, '_bot', { antidelete: a === 'on' ? true : null }); if (a === 'off') forget(n); }
+    await reply(`${S.get(n, '_bot').antidelete ? '🟢 On. Deleted messages come to your own chat ("Message yourself").' : '🔴 Off.'}\n\n${P}antidelete on\n${P}antidelete off`);
 });
-
-// ============================================
-// 🔍 ADMIN CHECK COMMAND
-// ============================================
-mishu({
-  pattern: "admincheck",
-  alias: ["checkadmin", "admintest"],
-  desc: "🌸 Check admin status",
-  category: "group",
-  react: "🌸",
-  filename: __filename
-}, async (mishu, mek, m, {
-  from,
-  isGroup,
-  reply,
-  sender,
-  isOwner,
-  isCreator,
-  isAdmins,
-  isBotAdmins,
-  participants
-}) => {
-  try {
-    if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-
-    let message = `╭═══✿══════════════╗
-│  ✿ 👑 𝗔𝗗𝗠𝗜𝗡 𝗦𝗧𝗔𝗧𝗨𝗦 ✿
-│  ✿━━━━━━━━━━━━━━━✿
-│  ✿ 👤 You: @${sender.split('@')[0]}
-│  ✿ 👑 Boss: ${isCreator ? '✅ YES' : '❌ NO'}
-│  ✿ 👥 Members: ${participants?.length || 'N/A'}
-│  ✿ 🤖 Bot Admin: ${isBotAdmins ? '✅ YES' : '❌ NO'}
-│  ✿ 👤 You Admin: ${isAdmins ? '✅ YES' : '❌ NO'}
-╰═══✿══════════════╝
-
-🌸 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗕𝗢𝗦𝗦 𝗠𝗗 𝗠𝗜𝗡𝗜 💖`;
-
-    await mishu.sendMessage(from, {
-      text: message,
-      mentions: [sender]
-    }, { quoted: mek });
-
-  } catch (err) {
-    console.error("🌸 Admin Check Error:", err);
-    reply(`🌸 Error: ${err.message} 💕`);
-  }
-});
-
-// ============================================
-// 🚫 REMOVE NON-ADMIN MEMBERS
-// ============================================
-mishu({
-    pattern: "removemembers",
-    alias: ["kickall", "endgc", "endgroup"],
-    desc: "🌸 Remove all non-admin members from the group",
-    react: "🌸",
-    category: "group",
-    filename: __filename,
-}, 
-async (mishu, mek, m, {
-    from,
-    isGroup,
-    isOwner,
-    isCreator,
-    isBotAdmins,
-    groupMetadata,
-    groupAdmins,
-    reply
-}) => {
-    try {
-        if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-        if (!isOwner && !isCreator) return reply("🌸 Only my Boss can use this! 👑");
-        if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
-
-        const allParticipants = groupMetadata.participants || [];
-        const nonAdminParticipants = allParticipants.filter(member => !groupAdmins.includes(member.id));
-
-        if (nonAdminParticipants.length === 0) {
-            return reply("🌸 No non-admin members to remove! 💕");
-        }
-
-        await reply(`🌸 Removing ${nonAdminParticipants.length} non-admin members...`);
-
-        let removed = 0;
-        for (let participant of nonAdminParticipants) {
-            try {
-                await mishu.groupParticipantsUpdate(from, [participant.id], "remove");
-                await sleep(2000);
-                removed++;
-            } catch (e) {
-                console.error(`🌸 Failed to remove ${participant.id}:`, e);
-            }
-        }
-
-        reply(`✅ Successfully removed ${removed} non-admin members!`);
-    } catch (e) {
-        console.error("🌸 Remove Members Error:", e);
-        reply(`🌸 Error: ${e.message} 💕`);
-    }
-});
-
-// ============================================
-// 👑 REMOVE ADMINS (Excluding Bot & Owner)
-// ============================================
-mishu({
-    pattern: "removeadmins",
-    alias: ["kickadmins", "kickall3", "deladmins"],
-    desc: "🌸 Remove all admins except bot and owner",
-    react: "🌸",
-    category: "group",
-    filename: __filename,
-}, 
-async (mishu, mek, m, {
-    from,
-    isGroup,
-    isOwner,
-    isCreator,
-    isBotAdmins,
-    senderNumber,
-    groupMetadata,
-    groupAdmins,
-    reply
-}) => {
-    try {
-        if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-        if (!isOwner && !isCreator) return reply("🌸 Only my Boss can use this! 👑");
-        if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
-
-        const botOwner = mishu.user.id.split(":")[0];
-        const allParticipants = groupMetadata.participants || [];
-        
-        const adminParticipants = allParticipants.filter(member => 
-            groupAdmins.includes(member.id) && 
-            member.id !== mishu.user.id && 
-            member.id !== `${botOwner}@s.whatsapp.net`
-        );
-
-        if (adminParticipants.length === 0) {
-            return reply("🌸 No admins to remove! 💕");
-        }
-
-        await reply(`🌸 Removing ${adminParticipants.length} admins...`);
-
-        let removed = 0;
-        for (let participant of adminParticipants) {
-            try {
-                await mishu.groupParticipantsUpdate(from, [participant.id], "remove");
-                await sleep(2000);
-                removed++;
-            } catch (e) {
-                console.error(`🌸 Failed to remove ${participant.id}:`, e);
-            }
-        }
-
-        reply(`✅ Successfully removed ${removed} admins (excluding bot and owner)!`);
-    } catch (e) {
-        console.error("🌸 Remove Admins Error:", e);
-        reply(`🌸 Error: ${e.message} 💕`);
-    }
-});
-
-// ============================================
-// 🎯 REMOVE ALL MEMBERS (Excluding Bot & Owner)
-// ============================================
-mishu({
-    pattern: "removeall2",
-    alias: ["kickall2", "endgc2", "endgroup2"],
-    desc: "🌸 Remove all members excluding bot and owner",
-    react: "🌸",
-    category: "group",
-    filename: __filename,
-}, 
-async (mishu, mek, m, {
-    from,
-    isGroup,
-    isOwner,
-    isCreator,
-    isBotAdmins,
-    senderNumber,
-    groupMetadata,
-    reply
-}) => {
-    try {
-        if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-        if (!isOwner && !isCreator) return reply("🌸 Only my Boss can use this! 👑");
-        if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
-
-        const botOwner = mishu.user.id.split(":")[0];
-        const allParticipants = groupMetadata.participants || [];
-
-        if (allParticipants.length === 0) {
-            return reply("🌸 Group has no members! 💕");
-        }
-
-        const participantsToRemove = allParticipants.filter(
-            participant => participant.id !== mishu.user.id && 
-                          participant.id !== `${botOwner}@s.whatsapp.net`
-        );
-
-        if (participantsToRemove.length === 0) {
-            return reply("🌸 No members to remove after excluding bot and owner! 💕");
-        }
-
-        await reply(`🌸 Removing ${participantsToRemove.length} members...`);
-
-        let removed = 0;
-        for (let participant of participantsToRemove) {
-            try {
-                await mishu.groupParticipantsUpdate(from, [participant.id], "remove");
-                await sleep(2000);
-                removed++;
-            } catch (e) {
-                console.error(`🌸 Failed to remove ${participant.id}:`, e);
-            }
-        }
-
-        reply(`✅ Successfully removed ${removed} members (excluding bot and owner)!`);
-    } catch (e) {
-        console.error("🌸 Remove All Error:", e);
-        reply(`🌸 Error: ${e.message} 💕`);
-    }
-});
-
-// ============================================
-// 🔄 REVOKE COMMAND
-// ============================================
-mishu({
-    pattern: "revoke",
-    alias: ["revokegrouplink", "resetglink", "revokelink"],
-    desc: "🌸 Reset the group link",
-    category: "group",
-    react: "🌸",
-    filename: __filename
-},
-async (mishu, mek, m, {
-    from,
-    isGroup,
-    isAdmins,
-    isBotAdmins,
-    isOwner,
-    isCreator,
-    reply
-}) => {
-    try {
-        if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-        if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Boss can use this! 👑");
-        if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
-
-        await mishu.groupRevokeInvite(from);
-        reply(`✅ Group link has been reset successfully!`);
-
-    } catch (err) {
-        console.error("🌸 Revoke Error:", err);
-        reply(`🌸 Error: ${err.message || "Failed to reset group link"} 💕`);
-    }
-});
-
-// ============================================
-// 🚫 OUT COMMAND (Country Kick)
-// ============================================
-mishu({
-    pattern: "out",
-    alias: ["ck", "countrykick"],
-    desc: "🌸 Remove members with specific country code from group",
-    category: "group",
-    react: "🌸",
-    filename: __filename
-},
-async (mishu, mek, m, {
-    from,
-    q,
-    isGroup,
-    isBotAdmins,
-    isOwner,
-    isCreator,
-    reply,
-    groupMetadata
-}) => {
-    try {
-        if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-        if (!isOwner && !isCreator) return reply("🌸 Only my Boss can use this! 👑");
-        if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
-
-        if (!q) return reply("🌸 Please provide a country code.\nExample: .out 92 💕");
-
-        const countryCode = q.trim();
-        if (!/^\d+$/.test(countryCode)) {
-            return reply("🌸 Invalid country code! Please provide only numbers (e.g., 92 for +92 numbers) 💕");
-        }
-
-        const participants = groupMetadata.participants || [];
-        const targets = participants.filter(
-            participant => participant.id.startsWith(countryCode) && 
-                         !participant.admin // Don't remove admins
-        );
-
-        if (targets.length === 0) {
-            return reply(`🌸 No members found with country code +${countryCode} 💕`);
-        }
-
-        const jids = targets.map(p => p.id);
-        await mishu.groupParticipantsUpdate(from, jids, "remove");
-        
-        reply(`✅ Successfully removed ${targets.length} members with country code +${countryCode}`);
-
-    } catch (error) {
-        console.error("🌸 Out Error:", error);
-        reply(`🌸 Error: ${error.message} 💕`);
-    }
-});
-
-// ============================================
-// 🌸 NEW GROUP CREATE
-// ============================================
-mishu({
-    pattern: "newgc",
-    alias: ["creategroup", "makegc"],
-    desc: "🌸 Create a new group and add participants",
-    category: "group",
-    react: "🌸",
-    filename: __filename
-}, async (mishu, mek, m, {
-    from,
-    text,
-    isOwner,
-    isCreator,
-    reply
-}) => {
-    try {
-        if (!isOwner && !isCreator) {
-            return reply(`🌸 Only my Boss can use this! 👑`);
-        }
-
-        if (!text) {
-            return reply(`🌸 Usage: .newgc group_name;number1,number2,...\n\nExample: .newgc My Group;923001234567,923001234568 💕`);
-        }
-
-        const [groupName, numbersString] = text.split(";");
-        
-        if (!groupName || !numbersString) {
-            return reply(`🌸 Please provide group name and numbers!\n\nExample: .newgc My Group;923001234567,923001234568 💕`);
-        }
-
-        const participantNumbers = numbersString.split(",").map(number => `${number.trim()}@s.whatsapp.net`);
-
-        // Create group
-        const group = await mishu.groupCreate(groupName, participantNumbers);
-        
-        // Get invite link
-        const inviteLink = await mishu.groupInviteCode(group.id);
-
-        // Send welcome message
-        await mishu.sendMessage(group.id, { 
-            text: `🌸 Welcome to ${groupName}! 💖\n👑 Created by BOSS MD MINI`
-        });
-
-        reply(`✅ Group created successfully!\n\n📛 *Name:* ${groupName}\n🔗 *Invite Link:* https://chat.whatsapp.com/${inviteLink}\n\n🌸 Welcome message sent to the group!`);
-
-    } catch (e) {
-        console.error("🌸 New GC Error:", e);
-        reply(`🌸 Error: ${e.message} 💕`);
-    }
-});
-
-// ============================================
-// 🔇 MUTE COMMAND
-// ============================================
-mishu({
-    pattern: "mute",
-    alias: ["close"],
-    desc: "🌸 Mute the group (Only admins can send messages)",
-    category: "group",
-    react: "🌸",
-    filename: __filename
-},
-async (mishu, mek, m, {
-    from,
-    isGroup,
-    isAdmins,
-    isBotAdmins,
-    isOwner,
-    isCreator,
-    reply
-}) => {
-    try {
-        if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-        if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Boss can use this! 👑");
-        if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
-
-        await mishu.groupSettingUpdate(from, "announcement");
-        await mishu.sendMessage(from, { react: { text: '🔇', key: mek.key } });
-        reply("🔇 Group muted! Only admins can send messages now.");
-
-    } catch (e) {
-        const msg = (e.message || '').toLowerCase();
-        if (msg.includes('not-authorized') || msg.includes('forbidden') || msg.includes('403')) {
-            return reply("🌸 Make the bot an admin first, then try .mute again. 👑💖");
-        }
-        console.error("🌸 Mute Error:", e.message);
-        reply(`🌸 Failed to mute: ${e.message} 💕`);
-    }
-});
-
-// ============================================
-// 🔊 UNMUTE COMMAND
-// ============================================
-mishu({
-    pattern: "unmute",
-    alias: ["open"],
-    desc: "🌸 Unmute the group (Everyone can send messages)",
-    category: "group",
-    react: "🌸",
-    filename: __filename
-},
-async (mishu, mek, m, {
-    from,
-    isGroup,
-    isAdmins,
-    isBotAdmins,
-    isOwner,
-    isCreator,
-    reply
-}) => {
-    try {
-        if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-        if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Boss can use this! 👑");
-        if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
-
-        await mishu.groupSettingUpdate(from, "not_announcement");
-        await mishu.sendMessage(from, { react: { text: '🔊', key: mek.key } });
-        reply("🔊 Group unmuted! Everyone can send messages now.");
-
-    } catch (e) {
-        const msg = (e.message || '').toLowerCase();
-        if (msg.includes('not-authorized') || msg.includes('forbidden') || msg.includes('403')) {
-            return reply("🌸 Make the bot an admin first, then try .unmute again. 👑💖");
-        }
-        console.error("🌸 Unmute Error:", e.message);
-        reply(`🌸 Failed to unmute: ${e.message} 💕`);
-    }
-});
-
-// ============================================
-// 🔒 LOCK COMMAND
-// ============================================
-mishu({
-    pattern: "lockgc",
-    alias: ["lock"],
-    desc: "🌸 Lock the group (Prevents new members from joining)",
-    category: "group",
-    react: "🌸",
-    filename: __filename
-},           
-async (mishu, mek, m, {
-    from,
-    isGroup,
-    isAdmins,
-    isBotAdmins,
-    isOwner,
-    isCreator,
-    reply
-}) => {
-    try {
-        if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-        if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Boss can use this! 👑");
-        if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
-
-        await mishu.groupSettingUpdate(from, "locked");
-        reply("🔒 Group has been locked. New members cannot join.");
-
-    } catch (e) {
-        console.error("🌸 Lock Error:", e);
-        reply(`🌸 Failed to lock the group: ${e.message} 💕`);
-    }
-});
-
-// ============================================
-// 🔓 UNLOCK COMMAND
-// ============================================
-mishu({
-    pattern: "unlockgc",
-    alias: ["unlock"],
-    desc: "🌸 Unlock the group (Allows new members)",
-    category: "group",
-    react: "🌸",
-    filename: __filename
-},           
-async (mishu, mek, m, {
-    from,
-    isGroup,
-    isAdmins,
-    isBotAdmins,
-    isOwner,
-    isCreator,
-    reply
-}) => {
-    try {
-        if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-        if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Boss can use this! 👑");
-        if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
-
-        await mishu.groupSettingUpdate(from, "unlocked");
-        reply("🔓 Group has been unlocked. New members can now join.");
-
-    } catch (e) {
-        console.error("🌸 Unlock Error:", e);
-        reply(`🌸 Failed to unlock the group: ${e.message} 💕`);
-    }
-});
-
-// ============================================
-// 🔗 INVITE COMMAND
-// ============================================
-mishu({
-    pattern: "invite",
-    alias: ["glink", "grouplink"],
-    desc: "🌸 Get group invite link",
-    category: "group",
-    react: "🌸",
-    filename: __filename
-}, async (mishu, mek, m, {
-    from,
-    isGroup,
-    isAdmins,
-    isBotAdmins,
-    isOwner,
-    isCreator,
-    reply
-}) => {
-    try {
-        if (!isGroup) return reply("🌸 This feature is only for groups! 💕");
-        if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Boss can use this! 👑");
-        if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
-
-        const inviteCode = await mishu.groupInviteCode(from);
-        if (!inviteCode) return reply("🌸 Failed to retrieve the invite code! 💕");
-
-        const inviteLink = `https://chat.whatsapp.com/${inviteCode}`;
-        return reply(`🔗 *Group Invite Link:*\n${inviteLink}`);
-
-    } catch (error) {
-        console.error("🌸 Invite Error:", error);
-        reply(`🌸 Error: ${error.message || "Unknown error"} 💕`);
-    }
-});
-
-// ============================================
-// 👋 LEAVE COMMAND
-// ============================================
-mishu({
-    pattern: "leave",
-    alias: ["left", "leftgc", "leavegc"],
-    desc: "🌸 Leave the group",
-    category: "owner",
-    react: "🌸",
-    filename: __filename
-},
-async (mishu, mek, m, {
-    from,
-    isGroup,
-    isOwner,
-    isCreator,
-    reply
-}) => {
-    try {
-        if (!isGroup) {
-            return reply("🌸 This command only works in groups! 💕");
-        }
-
-        if (!isOwner && !isCreator) {
-            return reply(`🌸 Only my Boss can use this! 👑`);
-        }
-
-        await reply("👋 Leaving group...\n🌸 Goodbye everyone! 💖");
-        await sleep(1500);
-        await mishu.groupLeave(from);
-        
-    } catch (e) {
-        console.error("🌸 Leave Error:", e);
-        reply(`🌸 Error: ${e.message} 💕`);
-    }
-});
-
-// ============================================
-// ➕ JOIN COMMAND
-// ============================================
-mishu({
-    pattern: "join",
-    alias: ["joinme", "f_join"],
-    desc: "🌸 Join a group from invite link",
-    category: "group",
-    react: "🌸",
-    filename: __filename
-}, async (mishu, mek, m, {
-    from,
-    quoted,
-    q,
-    isOwner,
-    isCreator,
-    reply
-}) => {
-    try {
-        // Only allow the creator/owner to use the command
-        if (!isOwner && !isCreator) {
-            return reply(`🌸 Only my Boss can use this! 👑`);
-        }
-
-        // If there's no input, check if the message is a reply with a link
-        if (!q && !quoted) return reply("🌸 Please write the Group Link 🖇️\n\nExample: .join https://chat.whatsapp.com/xxxxx 💕");
-
-        let groupLink;
-
-        // If the message is a reply to a group invite link
-        if (quoted && quoted.type === 'conversation' && isUrl(quoted.text)) {
-            groupLink = quoted.text.split('https://chat.whatsapp.com/')[1];
-        } else if (q && isUrl(q)) {
-            // If the user provided the link in the command
-            groupLink = q.split('https://chat.whatsapp.com/')[1];
-        }
-
-        if (!groupLink) return reply("🌸 Invalid Group Link 🖇️\n\nPlease provide a valid WhatsApp group invite link. 💕");
-
-        // Accept the group invite
-        await mishu.groupAcceptInvite(groupLink);
-        await mishu.sendMessage(from, { 
-            text: `🌸 Successfully Joined the group! 💖\n\n👑 Powered by BOSS MD MINI`
-        }, { quoted: mek });
-
-    } catch (e) {
-        await mishu.sendMessage(from, { react: { text: '❌', key: mek.key } });
-        console.log("🌸 Join Error:", e);
-        reply(`🌸 Error Occurred!\n\n${e.message || e} 💕`);
-    }
-});
-
-// ============================================
-// 📋 GROUP INFO
-// ============================================
-mishu({
-    pattern: "ginfo",
-    alias: ["groupinfo"],
-    desc: "🌸 Get group information",
-    category: "group",
-    react: "🌸",
-    filename: __filename
-},
-async (mishu, mek, m, {
-    from,
-    isGroup,
-    isAdmins,
-    isBotAdmins,
-    isOwner,
-    isCreator,
-    reply,
-    groupMetadata,
-    participants
-}) => {
-    try {
-        if (!isGroup) return reply(`🌸 This command only works in groups! 💕`);
-        if (!isAdmins && !isOwner && !isCreator) return reply(`🌸 Only admins and Boss can use this! 👑`);
-        if (!isBotAdmins) return reply(`🌸 I need admin rights to fetch group details! 💕`);
-
-        let ppUrl;
-        try {
-            ppUrl = await mishu.profilePictureUrl(from, 'image');
-        } catch {
-            ppUrl = require('../lib/brand').pic();
-        }
-
-        const metadata = await mishu.groupMetadata(from);
-        const groupAdmins = participants.filter(p => p.admin);
-        const listAdmin = groupAdmins.map((v, i) => `${i + 1}. @${v.id.split('@')[0]}`).join('\n');
-        const owner = metadata.owner || groupAdmins[0]?.id || "unknown";
-
-        const gdata = `
-╭═══✿══════════════╗
-│  ✿ 👥 𝗚𝗥𝗢𝗨𝗣 𝗜𝗡𝗙𝗢 ✿
-│  ✿━━━━━━━━━━━━━━━✿
-│  ✿ 📛 Name: ${metadata.subject}
-│  ✿ 🆔 ID: ${metadata.id}
-│  ✿ 👥 Members: ${metadata.size}
-│  ✿ 👑 Creator: @${owner.split('@')[0]}
-│  ✿ 📝 Desc: ${metadata.desc?.toString() || 'No description'}
-│  ✿ ━━━━━━━━━━━━━━━✿
-│  ✿ 👑 Admins (${groupAdmins.length}):
-${groupAdmins.map(v => `│  ✿ 👤 @${v.id.split('@')[0]}`).join('\n')}
-╰═══✿══════════════╝
-
-🌸 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 𝗕𝗢𝗦𝗦 𝗠𝗗 𝗠𝗜𝗡𝗜 💖`;
-
-        await mishu.sendMessage(from, {
-            image: { url: ppUrl },
-            caption: gdata,
-            mentions: groupAdmins.map(v => v.id).concat([owner])
-        }, { quoted: mek });
-
-    } catch (e) {
-        console.error("🌸 GInfo Error:", e);
-        await mishu.sendMessage(from, { react: { text: '❌', key: mek.key } });
-        reply(`🌸 Error: ${e.message || e} 💕`);
-    }
-});
-
-// ============================================
-// 📝 UPDATE GROUP NAME
-// ============================================
-mishu({
-    pattern: "updategname",
-    alias: ["upgname", "gname"],
-    desc: "🌸 Change the group name",
-    category: "group",
-    react: "🌸",
-    filename: __filename
-},           
-async (mishu, mek, m, {
-    from,
-    isGroup,
-    isAdmins,
-    isBotAdmins,
-    isOwner,
-    isCreator,
-    q,
-    reply
-}) => {
-    try {
-        if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-        if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Boss can use this! 👑");
-        if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
-        if (!q) return reply("🌸 Please provide a new group name! 💕");
-
-        await mishu.groupUpdateSubject(from, q);
-        reply(`✅ Group name has been updated to: *${q}*`);
-
-    } catch (e) {
-        console.error("🌸 Update Group Name Error:", e);
-        reply(`🌸 Failed to update group name: ${e.message} 💕`);
-    }
-});
-
-// ============================================
-// 📜 UPDATE GROUP DESCRIPTION
-// ============================================
-mishu({
-    pattern: "updategdesc",
-    alias: ["upgdesc", "gdesc"],
-    desc: "🌸 Change the group description",
-    category: "group",
-    react: "🌸",
-    filename: __filename
-},           
-async (mishu, mek, m, {
-    from,
-    isGroup,
-    isAdmins,
-    isBotAdmins,
-    isOwner,
-    isCreator,
-    q,
-    reply
-}) => {
-    try {
-        if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-        if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Boss can use this! 👑");
-        if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
-        if (!q) return reply("🌸 Please provide a new group description! 💕");
-
-        await mishu.groupUpdateDescription(from, q);
-        reply("✅ Group description has been updated successfully!");
-
-    } catch (e) {
-        console.error("🌸 Update Group Description Error:", e);
-        reply(`🌸 Failed to update group description: ${e.message} 💕`);
-    }
-});
-
-// ============================================
-// 📋 REQUEST LIST
-// ============================================
-mishu({
-    pattern: "requestlist",
-    desc: "🌸 Shows pending group join requests",
-    category: "group",
-    react: "🌸",
-    filename: __filename
-},
-async (mishu, mek, m, {
-    from,
-    isGroup,
-    isAdmins,
-    isBotAdmins,
-    isOwner,
-    isCreator,
-    reply
-}) => {
-    try {
-        await mishu.sendMessage(from, { react: { text: '🌸', key: m.key } });
-
-        if (!isGroup) {
-            await mishu.sendMessage(from, { react: { text: '❌', key: m.key } });
-            return reply("🌸 This command can only be used in groups! 💕");
-        }
-        if (!isAdmins && !isOwner && !isCreator) {
-            await mishu.sendMessage(from, { react: { text: '❌', key: m.key } });
-            return reply("🌸 Only admins and Boss can use this! 👑");
-        }
-        if (!isBotAdmins) {
-            await mishu.sendMessage(from, { react: { text: '❌', key: m.key } });
-            return reply("🌸 Please make me admin first! 👑💖");
-        }
-
-        const requests = await mishu.groupRequestParticipantsList(from);
-        
-        if (requests.length === 0) {
-            await mishu.sendMessage(from, { react: { text: 'ℹ️', key: m.key } });
-            return reply("🌸 No pending join requests! 💕");
-        }
-
-        let text = `🌸 *Pending Join Requests (${requests.length})*\n\n`;
-        requests.forEach((user, i) => {
-            text += `${i+1}. @${user.jid.split('@')[0]}\n`;
-        });
-
-        await mishu.sendMessage(from, { react: { text: '💖', key: m.key } });
-        return reply(text, { mentions: requests.map(u => u.jid) });
-    } catch (error) {
-        console.error("🌸 Request List Error:", error);
-        await mishu.sendMessage(from, { react: { text: '❌', key: m.key } });
-        return reply("🌸 Failed to fetch join requests! 💕");
-    }
-});
-
-// ============================================
-// ✅ ACCEPT ALL
-// ============================================
-mishu({
-    pattern: "acceptall",
-    desc: "🌸 Accepts all pending group join requests",
-    category: "group",
-    react: "🌸",
-    filename: __filename
-},
-async (mishu, mek, m, {
-    from,
-    isGroup,
-    isAdmins,
-    isBotAdmins,
-    isOwner,
-    isCreator,
-    reply
-}) => {
-    try {
-        await mishu.sendMessage(from, { react: { text: '🌸', key: m.key } });
-
-        if (!isGroup) {
-            await mishu.sendMessage(from, { react: { text: '❌', key: m.key } });
-            return reply("🌸 This command can only be used in groups! 💕");
-        }
-        if (!isAdmins && !isOwner && !isCreator) {
-            await mishu.sendMessage(from, { react: { text: '❌', key: m.key } });
-            return reply("🌸 Only admins and Boss can use this! 👑");
-        }
-        if (!isBotAdmins) {
-            await mishu.sendMessage(from, { react: { text: '❌', key: m.key } });
-            return reply("🌸 Please make me admin first! 👑💖");
-        }
-
-        const requests = await mishu.groupRequestParticipantsList(from);
-        
-        if (requests.length === 0) {
-            await mishu.sendMessage(from, { react: { text: 'ℹ️', key: m.key } });
-            return reply("🌸 No pending join requests to accept! 💕");
-        }
-
-        const jids = requests.map(u => u.jid);
-        await mishu.groupRequestParticipantsUpdate(from, jids, "approve");
-        
-        await mishu.sendMessage(from, { react: { text: '💖', key: m.key } });
-        return reply(`✅ Successfully accepted ${requests.length} join requests!`);
-    } catch (error) {
-        console.error("🌸 Accept All Error:", error);
-        await mishu.sendMessage(from, { react: { text: '❌', key: m.key } });
-        return reply("🌸 Failed to accept join requests! 💕");
-    }
-});
-
-// ============================================
-// ❌ REJECT ALL
-// ============================================
-mishu({
-    pattern: "rejectall",
-    desc: "🌸 Rejects all pending group join requests",
-    category: "group",
-    react: "🌸",
-    filename: __filename
-},
-async (mishu, mek, m, {
-    from,
-    isGroup,
-    isAdmins,
-    isBotAdmins,
-    isOwner,
-    isCreator,
-    reply
-}) => {
-    try {
-        await mishu.sendMessage(from, { react: { text: '🌸', key: m.key } });
-
-        if (!isGroup) {
-            await mishu.sendMessage(from, { react: { text: '❌', key: m.key } });
-            return reply("🌸 This command can only be used in groups! 💕");
-        }
-        if (!isAdmins && !isOwner && !isCreator) {
-            await mishu.sendMessage(from, { react: { text: '❌', key: m.key } });
-            return reply("🌸 Only admins and Boss can use this! 👑");
-        }
-        if (!isBotAdmins) {
-            await mishu.sendMessage(from, { react: { text: '❌', key: m.key } });
-            return reply("🌸 Please make me admin first! 👑💖");
-        }
-
-        const requests = await mishu.groupRequestParticipantsList(from);
-        
-        if (requests.length === 0) {
-            await mishu.sendMessage(from, { react: { text: 'ℹ️', key: m.key } });
-            return reply("🌸 No pending join requests to reject! 💕");
-        }
-
-        const jids = requests.map(u => u.jid);
-        await mishu.groupRequestParticipantsUpdate(from, jids, "reject");
-        
-        await mishu.sendMessage(from, { react: { text: '💖', key: m.key } });
-        return reply(`✅ Successfully rejected ${requests.length} join requests!`);
-    } catch (error) {
-        console.error("🌸 Reject All Error:", error);
-        await mishu.sendMessage(from, { react: { text: '❌', key: m.key } });
-        return reply("🌸 Failed to reject join requests! 💕");
-    }
-});
-
-// ============================================
-// 🔓 UNLOCK COMMAND (Added separately)
-// ============================================
-mishu({
-    pattern: "unlockgc",
-    alias: ["unlock"],
-    desc: "🌸 Unlock the group (Allows new members)",
-    category: "group",
-    react: "🌸",
-    filename: __filename
-},           
-async (mishu, mek, m, {
-    from,
-    isGroup,
-    isAdmins,
-    isBotAdmins,
-    isOwner,
-    isCreator,
-    reply
-}) => {
-    try {
-        if (!isGroup) return reply("🌸 This command only works in groups! 💕");
-        if (!isAdmins && !isOwner && !isCreator) return reply("🌸 Only admins and Boss can use this! 👑");
-        if (!isBotAdmins) return reply("🌸 Please make me admin first! 👑💖");
-
-        await mishu.groupSettingUpdate(from, "unlocked");
-        reply("🔓 Group has been unlocked. New members can now join.");
-
-    } catch (e) {
-        console.error("🌸 Unlock Error:", e);
-        reply(`🌸 Failed to unlock the group: ${e.message} 💕`);
-    }
-});
-
-console.log('🌸 BOSS MD MINI - Group commands loaded! 💖');

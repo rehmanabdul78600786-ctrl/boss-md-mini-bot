@@ -120,6 +120,8 @@ Session repo mein har user ki do files hoti hain: `creds.json` (login) aur `keys
 
 BOSS ke apne plugins (`plugins/boss-originals.js`, kisi API ke baghair): `.bosscard` `.wanted` `.duel` `.raid` `.heist` `.wrapped` `.seal`. Cards ke fonts `assets/fonts/` mein hain (Anton, Playfair Display, Rye, Noto Sans Arabic; SIL Open Font License).
 
+Group hifazat (`lib/guard.js`): `.guard` se sab dekhein. `.antilink` `.antibad` `.antisticker` `.antiviewonce` `.antitag` `.antispam` (on / kick / off), `.warn`, `.rules`, `.welcome`, `.goodbye`. Settings `users/<number>/groups.json` mein rehti hain, restart par nahi mit'tin. `.antidelete on` hataye gaye message sirf Boss ki apni chat mein bhejta hai.
+
 Baqi sab [`config.js`](config.js) mein. Test: `npm test` (GitHub aur WhatsApp naqli hote hain).
 
 </details>

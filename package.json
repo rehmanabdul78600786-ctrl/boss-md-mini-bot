@@ -41,6 +41,7 @@
     "node-fetch": "^2.7.0",
     "node-id3": "0.2.9",
     "node-telegram-bot-api": "^0.66.0",
+    "node-webpmux": "^3.2.1",
     "path": "^0.12.7",
     "pino": "^8.17.0",
     "ruhend-scraper": "9.0.1",

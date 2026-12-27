@@ -88,22 +88,12 @@ const {
 // ── Import anti-call handler ──
 const { registerAntiCall } = require('./lib/anticall');
 
-// ============================================
-// 📊 ANTI-DELETE API ROUTES
-// ============================================
-
-const { 
-    getDeletedMessages, 
-    clearDeletedMessages, 
-    antiDeleteRoutes 
-} = require('./plugins/antidelete');
-
-
 // ========== SYSTEM FUNCTIONS ==========
 const { onConnect: bossOnConnect } = require('./lib/bossConnect');
 
-// ========== ANTI-DELETE ==========
-const { handleAntiDelete } = require('./plugins/antidelete');
+// ========== GROUP HIFAZAT ==========
+const groupStore = require('./lib/groupStore');
+const guards = require('./lib/guard');
 
 const express = require('express');
 const fs = require('fs-extra');
@@ -732,6 +722,8 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
         store.bind(conn.ev);
 
         for (const e of ['group-participants.update', 'groups.update']) conn.ev.on(e, x => [].concat(x).forEach(g => g?.id && groupMetaCache.delete(g.id)));
+        groupStore.open(sanitizedNumber, conn);
+        conn.ev.on('group-participants.update', u => guards.members(conn, sanitizedNumber, u).catch(e => bossLog(`Welcome: ${e.message}`, 'warning')));
         groupWatch.watch(conn, jid => groupMetaCache.delete(jid));
         guard(conn); // har message par BOSS ka naam aur pic
         stats.attach(conn, sanitizedNumber);
@@ -850,9 +842,16 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
         async function handleMessage(mek) {
             try {
                 groupWatch.seen(mek);
+                if (!mek.message && mek.key?.isViewOnce && mek.key.remoteJid?.endsWith('@g.us') && activeSockets.get(sanitizedNumber) === conn) {
+                    // View once linked device ko khali aata hai, phir bhi anti view once usay hata sakta hai
+                    const g = mek.key.remoteJid, { isAdmins, isBotAdmins } = groupWatch.roles(conn, mek.key, (await getCachedGroupMetadata(conn, g)).participants);
+                    await groupStore.open(sanitizedNumber, conn);
+                    return void await guards.check(conn, mek, { number: sanitizedNumber, from: g, sender: mek.key.participant, isGroup: true, isAdmins, isBotAdmins, isOwner: false });
+                }
                 if (!mek.message || !mek.key?.id) return;
                 // Group mein "disappearing messages" on ho to asli message aik lifafe mein ata hai
                 if (mek.message.ephemeralMessage?.message) mek.message = mek.message.ephemeralMessage.message;
+                guards.isOnce(mek);
                 if (activeSockets.get(sanitizedNumber) !== conn) return;            // purana socket jawab na de
                 if (seenBefore(`${sanitizedNumber}:${mek.key.id}`)) return;          // aik message, aik jawab
                 const age = Date.now() / 1000 - Number(mek.messageTimestamp || Date.now() / 1000);
@@ -1086,6 +1085,11 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
                 const body = extractMessageBody(mek);
                 const isCmd = body.startsWith(prefix);
 
+                await groupStore.open(sanitizedNumber, conn);
+                if (await guards.deleted(conn, sanitizedNumber, mek, isGroup ? groupName : '')) return;
+                if (await guards.check(conn, mek, { number: sanitizedNumber, from, sender, body, isGroup, isAdmins, isBotAdmins, isOwner })) return;
+                guards.remember(sanitizedNumber, mek);
+
                 if (!mek.message?.reactionMessage && config.CUSTOM_REACT === "true") {
                     const reactions = (config.CUSTOM_REACT_EMOJIS || "🥲,😂,👍🏻,🙂,😔").split(",");
                     const randomReaction = reactions[Math.floor(Math.random() * reactions.length)];
@@ -1219,13 +1223,6 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
             }
         }
 
-        conn.ev.on('messages.update', async (updates) => {
-            try {
-                await handleAntiDelete(conn, updates, store, getBotNumber(conn));
-            } catch (error) {
-                console.error('[ANTIDELETE ERROR]', error.message);
-            }
-        });
     } catch (err) {
         bossLog(`BOSS-MD-MINI Pair error: ${err.message}`, 'error');
         if (res && !res.headersSent) return res.json({ error: 'Internal Server Error', details: err.message });
@@ -2650,7 +2647,7 @@ process.on('exit', () => {
 // Band hone se pehle stats likho, phir aam tareeqe se band ho jao.
 for (const signal of ['SIGTERM', 'SIGINT']) {
     process.once(signal, async () => {
-        await Promise.race([Promise.all([stats.stop(), sessionSaver.flush().then(saveAllKeys), groupWatch.save(true)]), delay(20000)]);
+        await Promise.race([Promise.all([stats.stop(), sessionSaver.flush().then(saveAllKeys), groupWatch.save(true), groupStore.flush()]), delay(20000)]);
         process.kill(process.pid, signal);
     });
 }

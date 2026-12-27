@@ -342,3 +342,53 @@ test('BOSS ke apne plugins: cards, duel, raid, wrapped, seal; @tag aur reply sah
     r = await send('.seal 7860 | meet me at 9'); const code = r[1].text; assert.match(code, /^BOSS:[\w-]+$/); assert.ok(!code.includes('meet'));
     assert.match((await send('.unseal 7860', { quoted: code, quotedFrom: A }))[0].text, /meet me at 9/); assert.match((await send('.unseal 1111', { quoted: code, quotedFrom: A }))[0].text, /Wrong password/);
 });
+
+test('group commands: ijazat, sahi shakhs, Boss aur bot mehfooz, bari command confirm mangti hai', async t => {
+    const { files, nums: [n] } = seed(1), bot = await startBot(newDb(files), ++port, { OWNER_NUMBER: n }); t.after(bot.stop); await bot.login();
+    await bot.until(x => x.users[0]?.status === 'online'); await bot.tell({ cmd: 'spy', number: n });
+    const group = '1203632222@g.us', send = async (text, o = {}) => { bot.sent.length = 0; await bot.tell({ cmd: 'message', number: n, text, group, ...o }); await bot.still(900); return { ops: bot.sent.filter(x => x.op).map(x => [x.op, ...x.a]), text: bot.screen().filter(x => !x.op && !x.delete).map(x => x.text || x.caption).join('\n'), del: bot.sent.filter(x => x.delete).length, raw: bot.screen() }; };
+    const M = ['888@lid'];
+    // aam member kuch nahi kar sakta
+    for (const c of ['.kick', '.mute', '.antilink on', '.tagall', '.hidetag hi', '.setrules x']) { const r = await send(c, { from: '888@lid', mentions: ['777@lid'] }); assert.equal(r.ops.length, 0, c); assert.match(r.text, /Only group admins/, c); }
+    assert.match((await send('.removeall2 confirm', { from: '888@lid', mentions: M })).text, /Only the Boss/);
+    // admin wale kaam
+    assert.deepEqual((await send('.kick', { mentions: M })).ops, [['groupParticipantsUpdate', group, M, 'remove']]);
+    assert.deepEqual((await send('.kick', { quoted: 'salam', quotedFrom: '923009998888@s.whatsapp.net' })).ops[0][2], M, 'number wala reply bhi lid par');
+    for (const c of ['.kick', '.demote']) { const r = await send(c, { mentions: ['777@lid'] }); assert.equal(r.ops.length, 0); assert.match(r.text, /not do that to the Boss/); }
+    assert.equal((await send('.promote', { mentions: M })).ops[0][3], 'promote');
+    assert.deepEqual((await send('.add 0301 2345678')).ops[0].slice(2), [['923012345678@s.whatsapp.net'], 'add']);
+    for (const [c, op, v] of [['.mute', 'groupSettingUpdate', 'announcement'], ['.unmute', 'groupSettingUpdate', 'not_announcement'], ['.lockgc', 'groupSettingUpdate', 'locked'], ['.unlockgc', 'groupSettingUpdate', 'unlocked'], ['.gname Boss Gang', 'groupUpdateSubject', 'Boss Gang'], ['.gdesc salam', 'groupUpdateDescription', 'salam'], ['.disappear 7d', 'groupToggleEphemeral', 604800]]) assert.deepEqual((await send(c)).ops[0], [op, group, v], c);
+    for (const [c, re] of [['.link', /CODE123/], ['.revoke', /CODE123/], ['.ginfo', /Test Group/], ['.requestlist', /@555/], ['.acceptall', /1 accepted/], ['.tagadmins', /@777/], ['.rules', /No rules yet/], ['.guard', /BOSS|antilink/], ['.warnings', /clean/]]) assert.match((await send(c)).text, re, c);
+    const hid = await send('.hidetag Meeting'); assert.deepEqual(hid.raw[0].mentions, ['777@lid', '888@lid']); assert.ok(!hid.text.includes('@888'));
+    // bari commands: pehle ginti, phir confirm; bot aur Boss kabhi nahi; country code asli number se
+    for (const c of ['.removemembers', '.removeall2', '.out 92']) { const r = await send(c); assert.equal(r.ops.length, 0, c); assert.match(r.text, /removes \*1\* members/, c); }
+    assert.match((await send('.out 88')).text, /Nobody/, 'lid ke hindse country code nahi'); bot.sent.length = 0;
+    await bot.tell({ cmd: 'message', number: n, text: '.removeall2 confirm', group }); await sleep(4500); assert.deepEqual(bot.sent.filter(x => x.op).map(x => x.a[1]), [M]);
+});
+
+test('hifazat: anti-link waghera, warning 3 par bahar, restart ke baad yaad; welcome, anti-delete, afk, remind, sticker, ttt', async t => {
+    const { files, nums: [n] } = seed(1), db = newDb(files), env = { OWNER_NUMBER: n, GROUPS_SAVE_MS: '200', REMIND_TICK_MS: '300' }; let bot = await startBot(db, ++port, env); t.after(() => bot.stop()); await bot.login();
+    const ready = async () => { await bot.until(x => x.users[0]?.status === 'online'); await bot.tell({ cmd: 'spy', number: n }); }; await ready();
+    const group = '1203633333@g.us', A = '888@lid', send = async (text, o = {}) => { bot.sent.length = 0; await bot.tell({ cmd: 'message', number: n, text, group, ...o }); await bot.still(900); return { del: bot.sent.filter(x => x.delete).length, kick: bot.sent.filter(x => x.op === 'groupParticipantsUpdate').length, raw: bot.screen().filter(x => !x.delete && !x.op), text: bot.screen().map(x => x.text || x.caption || '').join('\n') }; };
+    assert.equal((await send('https://spam.com/x', { from: A })).del, 0, 'band ho to kuch nahi');
+    await send('.antilink on'); await send('.antibad on'); await send('.antisticker on'); await send('.antiviewonce kick');
+    assert.equal((await send('chat.whatsapp.com/abc')).del, 0, 'admin azaad'); assert.equal((await send('kal essex jaana hai. theek hai', { from: A })).del, 0, 'aam baat azaad');
+    let r = await send('dekho chat.whatsapp.com/abcdef', { from: A }); assert.equal(r.del, 1); assert.match(r.text, /1\/3/);
+    r = await send('.menu bc', { from: A }); assert.equal(r.del, 1); assert.match(r.text, /2\/3/); assert.equal(r.raw.length, 1, 'hataye gaye message par command nahi chalti');
+    await sleep(500); await bot.stop(); bot = await startBot(db, ++port, env); await bot.login(); await ready();
+    r = await send('', { from: A, raw: { stickerMessage: {} } }); assert.equal(r.del, 1); assert.equal(r.kick, 1, 'restart ke baad bhi teesri warning yaad'); assert.match(r.text, /3\/3/);
+    r = await send('', { from: A, stub: true }); assert.equal(r.del, 1); assert.equal(r.kick, 1);
+    r = await send('', { from: A, raw: { viewOnceMessageV2: { message: { imageMessage: {} } } } }); assert.equal(r.del, 1, 'khula view once bhi');
+    // welcome
+    await send('.welcome Salam @user, yeh @group hai'); bot.sent.length = 0; await bot.tell({ cmd: 'members', number: n, group, action: 'add', people: [{ id: '999@lid', phoneNumber: '923001119999@s.whatsapp.net' }] }); await bot.still(900);
+    assert.match(bot.screen()[0].caption, /Salam @999, yeh Test Group hai/); assert.ok(bot.screen()[0].image);
+    // anti-delete: band par nahi, on par sirf apni chat mein, view once kabhi nahi
+    const gone = async (id, raw) => { await send('raaz ki baat', { from: A, mid: id, ...(raw ? { raw } : {}) }); return send('', { from: A, raw: { protocolMessage: { type: 0, key: { id } } } }); };
+    r = await gone('D1'); assert.equal(r.raw.length, 0, JSON.stringify(r.raw).slice(0, 600)); await send('.antidelete on'); r = await gone('D2'); assert.equal(r.raw.length, 2); assert.match(r.text, /DELETED|𝗗𝗘𝗟𝗘𝗧𝗘𝗗/); assert.equal(r.raw[1].forward.message.conversation, 'raaz ki baat');
+    await send('.antiviewonce off'); assert.equal((await gone('D3', { viewOnceMessageV2: { message: { imageMessage: {} } } })).raw.length, 0);
+    // afk, remind, hisab, ttt, sticker
+    await send('.afk namaz', { from: A }); assert.match((await send('kahan ho', { mentions: [A] })).text, /namaz/); assert.match((await send('aa gaya', { from: A })).text, /you were away/);
+    assert.match((await send('.remind 1s chai')).text, /REMINDER|𝗥𝗘𝗠𝗜𝗡𝗗𝗘𝗥/); for (const [q, a] of [['(250+50)*3', '900'], ['-2^2', '-4'], ['10/4', '2.5'], ['2+', 'could not read'], ['process.exit()', 'could not read']]) assert.ok((await send(`.calc ${q}`)).text.includes(a), q);
+    await send('.ttt', { mentions: [A] }); bot.sent.length = 0; for (const [x, o] of [['1', {}], ['4', { from: A }], ['4', {}], ['2', {}], ['5', { from: A }], ['3', {}]]) { await bot.tell({ cmd: 'message', number: n, text: x, group, ...o }); await sleep(150); } assert.match(bot.sent.at(-1).text, /wins/); assert.equal(bot.sent.length, 5, 'bhari hui jagah ginti mein nahi');
+    r = await send('.ttp BOSS'); assert.equal(Buffer.from(r.raw[0].sticker.data || r.raw[0].sticker).subarray(8, 12).toString(), 'WEBP');
+});
