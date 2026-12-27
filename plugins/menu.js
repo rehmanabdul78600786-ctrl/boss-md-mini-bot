@@ -4,6 +4,7 @@ const config = require('../config');
 const { pic, menuPic, categoryPic } = require('../lib/brand');
 const { sendInteractiveMessage } = require('../lib/buttons');
 const { bold, top, sign, LINE, MID } = require('../lib/design');
+const { theme } = require('../lib/themes');
 const { menuSong } = require('../lib/menuSong');
 
 const GROUPS = [
@@ -54,7 +55,7 @@ function home(name) {
 const row = x => { const n = listOf(x); return { title: `${x[1]} ${x[2]}`, description: `${n.length} commands: ${n.slice(0, 3).map(c => P() + c).join(', ')}`, id: `${x[0]}menu` }; };
 const pickList = title => ({ name: 'single_select', buttonParamsJson: JSON.stringify({ title, sections: [{ title: 'Choose a category', rows: GROUPS.map(row) }] }) });
 const link = (display_text, url) => ({ name: 'cta_url', buttonParamsJson: JSON.stringify({ display_text, url }) });
-const section = g => box(`${g[1]} ${g[2]}`, [`_${LINES[g[0]]}_`, '', ...pairs(listOf(g).map(c => P() + c)), '', `⚡ *${listOf(g).length} commands*`]);
+const section = g => theme(box(`${g[1]} ${g[2]}`, [`_${LINES[g[0]]}_`, '', ...pairs(listOf(g).map(c => P() + c)), '', `⚡ *${listOf(g).length} commands*`]), { category: g[0], react: g[1] });
 const footer = () => `${config.BOT_NAME} by ${config.OWNER_NAME}`;
 
 async function show(conn, mek, { from, pushname }, want) {

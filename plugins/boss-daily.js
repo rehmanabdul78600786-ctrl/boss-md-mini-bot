@@ -5,9 +5,10 @@ const { mishu } = require('../mishu');
 const config = require('../config');
 const S = require('../lib/groupStore');
 const { bossBox, bold } = require('../lib/design');
+const { theme } = require('../lib/themes');
 const { user } = require('../lib/groupWatch');
 const { make, sign } = require('../lib/sticker');
-const { textSticker } = require('../lib/card');
+const { textSticker, aliveCard } = require('../lib/card');
 const { client } = require('../lib/qapi');
 
 const P = config.PREFIX || '.';
@@ -76,7 +77,7 @@ setInterval(async () => {
         if (!conn.user) continue;
         const all = S.list(number, '_reminders');
         for (const r of all.filter(x => x.at <= Date.now())) try {
-            await conn.sendMessage(r.chat, { text: bossBox('⏰ REMINDER', [tag(r.who), r.text]), mentions: [r.who] });
+            await conn.sendMessage(r.chat, { text: theme(bossBox('⏰ REMINDER', [tag(r.who), r.text]), { pattern: 'remind' }), mentions: [r.who] });
             all.splice(all.indexOf(r), 1); S.later(number);
         } catch (e) { r.at = Date.now() + 60000; if ((r.tries = (r.tries || 0) + 1) > 5) all.splice(all.indexOf(r), 1); }
     }
@@ -89,7 +90,7 @@ add('afk', ['away'], 'tools', 'Tell people you are away', '😴', async ({ q, se
 // ---------- Tic tac toe ----------
 const games = new Map(), WIN = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
 const FACE = { X: '❌', O: '⭕' }, KEY = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣'];
-const board = (g, line) => bossBox('🎮 TIC TAC TOE', [`❌ ${tag(g.p[0])}`, `⭕ ${tag(g.p[1])}`, '', ...[0, 3, 6].map(i => g.b.slice(i, i + 3).map((c, k) => FACE[c] || KEY[i + k]).join(' ')), '', line]);
+const board = (g, line) => theme(bossBox('🎮 TIC TAC TOE', [`❌ ${tag(g.p[0])}`, `⭕ ${tag(g.p[1])}`, '', ...[0, 3, 6].map(i => g.b.slice(i, i + 3).map((c, k) => FACE[c] || KEY[i + k]).join(' ')), '', line]), { pattern: 'ttt' });
 mishu({ pattern: 'ttt', alias: ['tictactoe', 'xo'], desc: 'Tic tac toe with a friend', category: 'fun', own: true, react: '🎮', filename: __filename }, async (conn, mek, m, { from, sender }) => {
     const id = `${conn.user?.id}|${from}`, foe = m.mentionedJid?.[0] || m.quoted?.participant;
     if (!foe || user(foe) === user(sender)) return conn.sendMessage(from, { text: bossBox('🎮 TIC TAC TOE', ['Tag a friend to play.', `Example: ${P}ttt @friend`]) }, { quoted: mek });
@@ -108,9 +109,9 @@ mishu({ on: 'body', dontAddCommandList: true, filename: __filename }, async (con
     }
     // AFK: wapas aya, ya kisi ne door gaye hue ko tag kiya
     const number = num(botNumber || conn.user?.id?.split(':')[0]), away = S.get(number, '_afk'), me = user(sender);
-    if (away[me] && !/^\S?(afk|away)\b/i.test(body)) { const t = away[me].at; S.set(number, '_afk', { [me]: null }); await conn.sendMessage(from, { text: bossBox('👋 WELCOME BACK', `${tag(sender)}, you were away for ${ago(Date.now() - t)}.`), mentions: [sender] }, { quoted: mek }); }
+    if (away[me] && !/^\S?(afk|away)\b/i.test(body)) { const t = away[me].at; S.set(number, '_afk', { [me]: null }); await conn.sendMessage(from, { text: theme(bossBox('👋 WELCOME BACK', `${tag(sender)}, you were away for ${ago(Date.now() - t)}.`), { pattern: 'afk' }), mentions: [sender] }, { quoted: mek }); }
     const called = [...(m.mentionedJid || []), m.quoted?.participant].filter(Boolean).find(j => away[user(j)] && user(j) !== me);
-    if (called) await conn.sendMessage(from, { text: bossBox('😴 AWAY', [tag(called), `📝 ${away[user(called)].why}`, `⏱️ ${ago(Date.now() - away[user(called)].at)} ago`]), mentions: [called] }, { quoted: mek });
+    if (called) await conn.sendMessage(from, { text: theme(bossBox('😴 AWAY', [tag(called), `📝 ${away[user(called)].why}`, `⏱️ ${ago(Date.now() - away[user(called)].at)} ago`]), { pattern: 'afk' }), mentions: [called] }, { quoted: mek });
 });
 
 // ---------- Boss ----------
@@ -126,6 +127,8 @@ for (const [name, icon] of [['block', '⛔'], ['unblock', '✅']]) add(name, [],
 add('setpp', ['setdp', 'fullpp'], 'owner', 'Change the bot photo (reply to a photo)', '🖼️', boss(async ({ conn, quoted, reply }) => { if (quoted?.type !== 'image') return reply('🖼️ Reply to a photo.'); await conn.updateProfilePicture(conn.user.id, await quoted.download()); await reply('✅ New photo is set.'); }));
 add('setbio', ['setabout'], 'owner', 'Change the bot about text', '📝', boss(async ({ conn, q, reply }) => { if (!q) return reply(`📝 Example: ${P}setbio Boss is online`); await conn.updateProfileStatus(q.slice(0, 139)); await reply('✅ Saved.'); }));
 mishu({ pattern: 'alive', alias: ['boss'], desc: 'Is the bot awake', category: 'main', react: '👑', filename: __filename }, async (conn, mek, m, { from, pushname }) => {
-    const s = Math.floor(process.uptime());
-    await conn.sendMessage(from, { image: { url: require('../lib/brand').bossPic }, caption: bossBox('👑 BOSS IS ALIVE', [`🫡 Hello ${pushname}`, `⏱️ *Uptime:* ${Math.floor(s / 3600)}h ${Math.floor(s / 60) % 60}m`, `🧠 *Memory:* ${Math.round(process.memoryUsage().rss / 1048576)} MB`, `🤴 *Boss:* ${config.OWNER_NAME}`, '', `📜 ${P}menu  ✦  🛡️ ${P}guard  ✦  🎭 ${P}funmenu`]) }, { quoted: mek });
+    const s = Math.floor(process.uptime()), up = `${Math.floor(s / 3600)}h ${Math.floor(s / 60) % 60}m`, mb = Math.round(process.memoryUsage().rss / 1048576), total = new Set(require('../mishu').commands.filter(c => c.pattern).map(c => c.pattern)).size;
+    const h = Number(new Date().toLocaleString('en-US', { timeZone: 'Asia/Karachi', hour: 'numeric', hour12: false })) % 24;
+    let image; try { image = aliveCard({ name: pushname, up, mb, total }); } catch (_) { image = { url: require('../lib/brand').bossPic }; }
+    await conn.sendMessage(from, { image, caption: bossBox('👑 BOSS IS ALIVE', [`${h < 5 ? '🌙 Late night' : h < 12 ? '🌅 Good morning' : h < 17 ? '☀️ Good afternoon' : '🌆 Good evening'}, *${pushname}*`, '', `⏱️ *Awake:* ${up}`, `⚔️ *Commands:* ${total}`, `🧠 *Memory:* ${mb} MB`, `🤴 *Boss:* ${config.OWNER_NAME}`, '', `📜 ${P}menu`, `🛡️ ${P}guard`, `🎭 ${P}funmenu`]) }, { quoted: mek });
 });
