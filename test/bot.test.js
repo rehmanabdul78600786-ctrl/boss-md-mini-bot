@@ -300,6 +300,10 @@ test('group: disappearing messages wala message parha jata hai, group ki chabiya
     const { files, nums: [n] } = seed(1), bot = await startBot(newDb(files), ++port); t.after(bot.stop); await bot.login();
     await bot.until(x => x.users[0]?.status === 'online'); await bot.tell({ cmd: 'spy', number: n });
     for (const wrap of [false, true]) { bot.sent.length = 0; await bot.tell({ cmd: 'message', number: n, text: '.runtime', group: '1203630000@g.us', wrap }); await bot.still(); assert.equal(bot.screen().length, 1, `lifafa ${wrap}`); }
+    // group mein log "lid" se hote hain: Boss aur bot phir bhi admin pehchane jate hain, aam member nahi
+    const admin = async o => { bot.sent.length = 0; await bot.tell({ cmd: 'message', number: n, text: '.admincheck', group: '1203630000@g.us', ...o }); await bot.still(); return bot.screen()[0].text; };
+    const boss = await admin({}), other = await admin({ from: '888@lid' });
+    assert.match(boss, /Bot Admin: ✅[\s\S]*You Admin: ✅/); assert.match(other, /Bot Admin: ✅[\s\S]*You Admin: ❌/);
     // asli Signal library: chabi ke baghair group ka message nahi khulta, wapas aye to khulta hai
     const lib = path.join(__dirname, '../node_modules/@whiskeysockets/baileys/lib'), { makeLibSignalRepository } = await import(`${lib}/Signal/libsignal.js`), { useMultiFileAuthState, addTransactionCapability } = await import(`${lib}/index.js`);
     const log = require('pino')({ level: 'silent' }), root = fs.mkdtempSync(path.join(os.tmpdir(), 'keys-'));
@@ -307,11 +311,16 @@ test('group: disappearing messages wala message parha jata hai, group ki chabiya
     const group = '1203630000@g.us', who = '923001112223@s.whatsapp.net', me = '923004445556:7@s.whatsapp.net', a = await open('a'), b = await open('b');
     const say = x => a.repo.encryptGroupMessage({ group, meId: who, data: Buffer.from(x) }), read = (r, e) => r.decryptGroupMessage({ group, authorJid: who, msg: e.ciphertext }).then(x => Buffer.from(x).toString());
     const first = await say('.menu'); await b.repo.processSenderKeyDistributionMessage({ item: { groupId: group, axolotlSenderKeyDistributionMessage: first.senderKeyDistributionMessage }, authorJid: who }); assert.equal(await read(b.repo, first), '.menu');
-    await b.repo.encryptGroupMessage({ group, meId: me, data: Buffer.from('jawab') }); b.creds.me = { id: me };
+    const mine = (repo, x) => repo.encryptGroupMessage({ group, meId: me, data: Buffer.from(x) }), hello = await mine(b.repo, 'jawab'); b.creds.me = { id: me };
+    fs.writeFileSync(path.join(root, 'b', `sender-key-memory-${group}.json`), JSON.stringify({ [who]: true })); fs.writeFileSync(path.join(root, 'b', 'sender-key-memory-999@g.us.json'), '{}');
+    const member = await open('member'), hear = e => member.repo.decryptGroupMessage({ group, authorJid: me, msg: e.ciphertext }).then(x => Buffer.from(x).toString());
+    await member.repo.processSenderKeyDistributionMessage({ item: { groupId: group, axolotlSenderKeyDistributionMessage: hello.senderKeyDistributionMessage }, authorJid: me }); assert.equal(await hear(hello), 'jawab');
     const saved = JSON.parse(JSON.stringify(await pack(path.join(root, 'b'), b.creds))), next = await say('.ping');
     await assert.rejects(read((await open('c')).repo, next)); // purana haal
     const d = await open('d'); assert.equal(await unpack(path.join(root, 'd'), { registrationId: -1 }, saved), 0, 'doosri pairing ki chabi nahi lagti');
-    assert.equal(await unpack(path.join(root, 'd'), b.creds, saved), 1, 'sirf doosre ki chabi, bot ki apni nahi'); assert.equal(await read(d.repo, next), '.ping');
+    for (let i = 0; i < 5; i++) await hear(await mine(b.repo, `baad ${i}`)); // save ke baad bhi jawab gaye, phir restart
+    assert.equal(await unpack(path.join(root, 'd'), b.creds, saved), 3, 'dono chabiyan aur jis group ki chabi hai us ki list'); assert.equal(await read(d.repo, next), '.ping');
+    assert.equal(await hear(await mine(d.repo, 'restart ke baad')), 'restart ke baad', 'member ko dobara chabi diye baghair jawab khulta hai');
 });
 
 test('BOSS ke apne plugins: cards, duel, raid, wrapped, seal; @tag aur reply sahi shakhs tak', async t => {

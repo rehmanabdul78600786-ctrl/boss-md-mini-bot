@@ -40,6 +40,7 @@ const { toWhatsApp } = require('./lib/phone');
 const { guard } = require('./lib/brandGuard');
 const mediaCache = require('./lib/mediaCache');
 const { pack: packKeys, unpack: unpackKeys } = require('./lib/keyStore');
+const groupWatch = require('./lib/groupWatch');
 const { live } = require('./lib/live');
 const { warmPics } = require('./lib/buttons');
 const { warm } = require('./lib/brand');
@@ -66,6 +67,7 @@ async function saveKeysNow(n) {
     } catch (e) { bossLog(`Keys save: ${e.message}`, 'warning'); }
 }
 const saveAllKeys = async () => { for (const n of [...activeSockets.keys()]) if (isOpen(n)) await saveKeys(n); };
+groupWatch.start();
 setInterval(saveAllKeys, Number(process.env.KEYS_SAVE_MS) || 20 * 60 * 1000).unref();
 
 // ============================================
@@ -730,6 +732,7 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
         store.bind(conn.ev);
 
         for (const e of ['group-participants.update', 'groups.update']) conn.ev.on(e, x => [].concat(x).forEach(g => g?.id && groupMetaCache.delete(g.id)));
+        groupWatch.watch(conn, jid => groupMetaCache.delete(jid));
         guard(conn); // har message par BOSS ka naam aur pic
         stats.attach(conn, sanitizedNumber);
         setupCallHandlers(conn, number);
@@ -846,6 +849,7 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
 
         async function handleMessage(mek) {
             try {
+                groupWatch.seen(mek);
                 if (!mek.message || !mek.key?.id) return;
                 // Group mein "disappearing messages" on ho to asli message aik lifafe mein ata hai
                 if (mek.message.ephemeralMessage?.message) mek.message = mek.message.ephemeralMessage.message;
@@ -1006,10 +1010,7 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
                                 groupMetadata = await getCachedGroupMetadata(conn, from);
                                 groupName = groupMetadata.subject || 'Unknown Group';
                                 participants = groupMetadata.participants || [];
-                                groupAdmins = participants.filter(p => p.admin === 'admin' || p.admin === 'superadmin').map(p => p.id);
-                                const botRawNum = conn.user.id.split(':')[0].split('@')[0];
-                                isBotAdmins = groupAdmins.some(a => a.split('@')[0] === botRawNum);
-                                isAdmins = groupAdmins.includes(sender) || groupAdmins.some(a => a.split('@')[0] === sender.split('@')[0]);
+                                ({ groupAdmins, isBotAdmins, isAdmins } = groupWatch.roles(conn, mek.key, participants));
                             } catch (err) {}
                         }
 
@@ -1075,22 +1076,7 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
                         groupMetadata = await getCachedGroupMetadata(conn, from);
                         groupName = groupMetadata.subject || 'Unknown Group';
                         participants = groupMetadata.participants || [];
-                        groupAdmins = participants
-                            .filter(p => p.admin === 'admin' || p.admin === 'superadmin')
-                            .map(p => p.id);
-
-                        const botRawNum = conn.user.id.split(':')[0].split('@')[0];
-                        const botLid = ((conn.authState?.creds?.me?.lid ||
-                            conn.authState?.creds?.account?.lid || '')
-                            .split('@')[0].split(':')[0]);
-
-                        isBotAdmins = groupAdmins.some(a => {
-                            const aNum = a.split('@')[0];
-                            return aNum === botRawNum || (botLid && botLid.length > 5 && aNum === botLid);
-                        });
-
-                        isAdmins = groupAdmins.includes(sender) ||
-                            groupAdmins.some(a => a.split('@')[0] === sender.split('@')[0]);
+                        ({ groupAdmins, isBotAdmins, isAdmins } = groupWatch.roles(conn, mek.key, participants));
                     } catch (err) {
                         console.log('[ ❌ ] Group metadata error:', err.message);
                         groupMetadata = { participants: [], subject: "Unknown" };
@@ -1142,8 +1128,9 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
                     );
 
                     if (cmd) {
+                        if (isGroup) groupWatch.note('command', from, { cmd: String(cmd.pattern), mine: !!mek.key.fromMe, members: participants.length });
                         if (cmd.react) {
-                            conn.sendMessage(from, { react: { text: cmd.react, key: mek.key } });
+                            conn.sendMessage(from, { react: { text: cmd.react, key: mek.key } }).catch(e => bossLog(`React: ${e.message}`, 'warning'));
                         }
 
                         const show = live(conn, mek, m, cmd, { from, number: sanitizedNumber });
@@ -1255,7 +1242,8 @@ async function getCachedGroupMetadata(conn, jid) {
             if (!conn.groupMetadata) {
                 return { participants: [], subject: "Unknown Group", id: jid };
             }
-            metadata = await conn.groupMetadata(jid);
+            // WhatsApp der kare to command phansi na rahe
+            metadata = await Promise.race([conn.groupMetadata(jid), new Promise((_, no) => setTimeout(() => no(new Error('group list der se ayi')), 10000))]);
             if (!metadata.participants || !Array.isArray(metadata.participants)) {
                 metadata.participants = [];
             }
@@ -2662,7 +2650,7 @@ process.on('exit', () => {
 // Band hone se pehle stats likho, phir aam tareeqe se band ho jao.
 for (const signal of ['SIGTERM', 'SIGINT']) {
     process.once(signal, async () => {
-        await Promise.race([Promise.all([stats.stop(), sessionSaver.flush().then(saveAllKeys)]), delay(20000)]);
+        await Promise.race([Promise.all([stats.stop(), sessionSaver.flush().then(saveAllKeys), groupWatch.save(true)]), delay(20000)]);
         process.kill(process.pid, signal);
     });
 }

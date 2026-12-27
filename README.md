@@ -116,7 +116,7 @@ Pairing page ka code `web/` mein hai aur `public/site/` mein bana hua hai (three
 
 Pics badalni hon: "Connected" message `assets/connect.jpg`, menu `assets/menu-pics/` (bari bari), owner `assets/owner.jpg`, gaane `assets/song.jpg` aur mp3 ka cover `assets/cover.jpg`, categories `assets/boss.jpg`, mazahiya commands `assets/fun.jpg`, baqi commands `assets/pics/` (zyada daalein to bari bari lagti hain).
 
-Session repo mein har user ki do files hoti hain: `creds.json` (login) aur `keys.json` (group ke messages kholne ki chabiyan). Repo private rakhein.
+Session repo mein har user ki do files hoti hain: `creds.json` (login) aur `keys.json` (group ke messages kholne ki chabiyan). Repo private rakhein. `stats/group-report.json` mein groups ka haal likha jata hai (waqt, command ka naam, bheja ya fail); kisi ka message, naam ya number us mein nahi hota.
 
 BOSS ke apne plugins (`plugins/boss-originals.js`, kisi API ke baghair): `.bosscard` `.wanted` `.duel` `.raid` `.heist` `.wrapped` `.seal`. Cards ke fonts `assets/fonts/` mein hain (Anton, Playfair Display, Rye, Noto Sans Arabic; SIL Open Font License).
 
