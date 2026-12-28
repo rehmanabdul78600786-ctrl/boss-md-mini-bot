@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ur-Latn" data-theme="zamurrad">
+<html lang="ur-Latn" data-theme="raat">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -7,28 +7,30 @@
 <meta name="description" content="Connect Boss MD Mini to your own WhatsApp with one code. Downloads, group control, AI, stickers, games and more. Free, in English and Roman Urdu.">
 <link rel="canonical" href="https://boss-md-pairing.onrender.com/">
 <meta property="og:type" content="website"><meta property="og:title" content="Boss MD Mini, a WhatsApp bot on your own number"><meta property="og:description" content="Enter your number, get a code, done. Free."><meta property="og:url" content="https://boss-md-pairing.onrender.com/"><meta property="og:image" content="https://boss-md-pairing.onrender.com/site/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#04140f">
+<meta name="theme-color" content="#0c0705">
 <link rel="icon" href="/site/icon.svg" type="image/svg+xml">
 <link rel="preload" href="/site/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/site/neon.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/site/site.css">
-<script>try{var t=localStorage.getItem('boss-theme');if(/^(zamurrad|shahi|neelam|yaqoot)$/.test(t))document.documentElement.dataset.theme=t}catch(e){}
+<script>try{var t=localStorage.getItem('boss-theme');if(/^(raat|surkh|chamra)$/.test(t))document.documentElement.dataset.theme=t}catch(e){}
 (function(){var l;try{l=new URLSearchParams(location.search).get('lang')||localStorage.getItem('boss-lang')||(/Karachi/.test(Intl.DateTimeFormat().resolvedOptions().timeZone)?'ur':'en')}catch(e){}document.documentElement.lang=l==='en'?'en':'ur-Latn'})()</script>
 </head>
 <body>
-<div class="word" aria-hidden="true">BOSS</div>
-<canvas id="stage" aria-hidden="true"></canvas>
 <header>
   <a class="mark" href="#top">Boss MD Mini</a>
-  <div class="tools"><button type="button" class="lang" id="lang">English</button><div class="themes" role="radiogroup" aria-label="Rang chunein">
-    <button type="button" role="radio" data-t="zamurrad"><i></i><span>Zamurrad</span></button>
-    <button type="button" role="radio" data-t="shahi"><i></i><span>Shahi</span></button>
-    <button type="button" role="radio" data-t="neelam"><i></i><span>Neelam</span></button>
-    <button type="button" role="radio" data-t="yaqoot"><i></i><span>Yaqoot</span></button>
+  <div class="tools"><button type="button" class="lang" id="lang">English</button>
+  <div class="themes" role="radiogroup" aria-label="Theme">
+    <button type="button" role="radio" data-t="raat"><i></i><span data-en="Night street">Raat ki sadak</span></button>
+    <button type="button" role="radio" data-t="surkh"><i></i><span data-en="Red hoodie">Surkh hoodie</span></button>
+    <button type="button" role="radio" data-t="chamra"><i></i><span data-en="Leather jacket">Chamre ki jacket</span></button>
   </div></div>
 </header>
 <main id="top">
 <section class="hero">
-  <div class="grab" id="grab" aria-hidden="true"></div>
+  <div class="scene" id="scene" aria-hidden="true">
+    <div class="far"></div>
+    <div class="photo"><div class="plate"></div><div class="lamp"></div><canvas id="rain"></canvas><div class="man"></div><div class="sign"></div></div>
+  </div>
   <div class="panel" id="panel">
     <div id="ask">
       <h1 data-en="Put a bot on your WhatsApp">Apna WhatsApp bot jorein</h1>
@@ -72,15 +74,15 @@
   </div>
 </section>
 
-<section class="story" id="story" aria-label="Jorne ka tareeqa">
-  <div class="stick">
-    <article class="step on"><h2 data-en="Enter your number">Number likhein</h2><p data-en="Any country works. Local or international format, both are fine.">0307 ho ya +92 307, dono chalte hain. Country code hum khud lagate hain.</p></article>
-    <article class="step"><h2 data-en="Get an 8-letter code">8 harf ka code lein</h2><p data-en="It works for your number only and expires after a short time. Never share it.">Code sirf aap ke number ke liye banta hai aur thori der baad khatam ho jata hai. Kisi ko na dein.</p></article>
-    <article class="step"><h2 data-en="Type it in WhatsApp">WhatsApp mein likhein</h2><p data-en="The bot connects right away and sends you a message. Then type .menu">Code dalte hi bot jur jata hai aur aap ko message bhejta hai. Phir .menu likhein.</p></article>
-  </div>
-</section>
-
 <div class="solid">
+<section class="try" id="try">
+  <div class="talk">
+    <h2 data-en="Tap a command, see the reply">Command dabayein, jawab dekhein</h2>
+    <p class="lead" data-en="These replies come from the bot itself. On WhatsApp you type them in any chat.">Yeh jawab bot ke apne hain. WhatsApp par inhein kisi bhi chat mein likhna hota hai.</p>
+    <div class="cats keys" id="keys"></div>
+  </div>
+  <div class="chat" id="chat" role="log" aria-live="polite" tabindex="0" aria-label="Chat"></div>
+</section>
 <section class="cmds" id="commands">
   <h2 data-en="Find a command">Command dhoondein</h2>
   <p class="lead" data-en="Every command starts with a dot. Type it in any chat.">Har command ek nuqte se shuru hoti hai. Kisi bhi chat mein likhein.</p>
@@ -94,7 +96,7 @@
   <h2 data-en="Need more than the free bot?">Muft bot se zyada chahiye?</h2>
   <p class="lead" data-en="The bot on this page is free. These are for people who want their own.">Is page wala bot muft hai. Yeh un ke liye hai jo apna alag bot chahte hain.</p>
   <div class="offers">
-    <article class="big"><h3 data-en="A bot for your business">Aap ke karobar ka bot</h3><p data-en="Price list, orders, timings and common questions, answered in your shop&#x27;s name. Tell me what you sell and I will send a price before any work starts.">Rate list, order, waqt aur aam sawal, sab ka jawab aap ki dukaan ke naam se. Batayein aap kya bechte hain, kaam se pehle qeemat bata di jayegi.</p><a class="go" id="biz" href="https://wa.me/923076411099" data-en="Ask for a price">Qeemat poochein</a></article>
+    <article class="big"><div class="say"><h3 data-en="A bot for your business">Aap ke karobar ka bot</h3><p data-en="Price list, orders, timings and common questions, answered in your shop&#x27;s name. Tell me what you sell and I will send a price before any work starts.">Rate list, order, waqt aur aam sawal, sab ka jawab aap ki dukaan ke naam se. Batayein aap kya bechte hain, kaam se pehle qeemat bata di jayegi.</p><a class="go" id="biz" href="https://wa.me/923076411099" data-en="Ask for a price">Qeemat poochein</a></div><img src="/site/pics/hoodie.webp" alt="" width="756" height="800" loading="lazy" decoding="async"></article>
     <article><h3>BOSS MD Full <b>$35</b></h3><p data-en="The big version with an English setup guide. Runs on your own server and number. One payment on Whop.">Bara version, English setup guide ke sath. Aap ke apne server aur number par chalta hai. Whop par aik hi dafa payment.</p><a class="ghost" href="https://whop.com/boss-lab/boss-md-whatsapp-bot-full/" rel="noopener" data-en="See it on Whop">Whop par dekhein</a></article>
     <article><h3><span data-en="Setup done for you">Setup main kar dun</span> <b>$29</b></h3><p data-en="Added to a bot you bought. I put it on your server and connect your number and API keys.">Khareede hue bot ke sath. Main aap ke server par lagata hoon, number aur API keys jorta hoon.</p><a class="ghost" id="setup" href="https://wa.me/923076411099" data-en="Ask on WhatsApp">WhatsApp par poochein</a></article>
   </div>
@@ -116,6 +118,6 @@
 </main>
 <script src="/site/lang.js"></script>
 <script src="/site/pair.js" defer></script>
-<script src="/site/scene.js" defer></script>
+<script src="/site/hero.js" defer></script>
 </body>
 </html>

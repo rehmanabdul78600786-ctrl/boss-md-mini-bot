@@ -112,7 +112,7 @@ Poori list ke liye WhatsApp par `.menu` likhein. Chand mashhoor:
 | `LIVE_ANIMATION` | `true` | `false` karein to jawab bina animation ke. WhatsApp par: `.animation on/off` |
 | `MENU_SONGS` | 5 gaane | `.menu` ke sath bajne wale mp3 links. Ya apni mp3 files `assets/songs/` mein daalein |
 
-Pairing page ka code `web/` mein hai aur `public/site/` mein bana hua hai (three, gsap aur libphonenumber-js ke sath esbuild se).
+Pairing page ka code `web/` mein hai aur `public/site/` mein bana hua hai (libphonenumber-js ke sath esbuild se; hero ki tasveerein `public/site/pics/`, neon font Tilt Neon, SIL Open Font License).
 
 Pics badalni hon: "Connected" message `assets/connect.jpg`, menu `assets/menu-pics/` (bari bari), owner `assets/owner.jpg`, gaane `assets/song.jpg` aur mp3 ka cover `assets/cover.jpg`, categories `assets/boss.jpg`, mazahiya commands `assets/fun.jpg`, baqi commands `assets/pics/` (zyada daalein to bari bari lagti hain).
 

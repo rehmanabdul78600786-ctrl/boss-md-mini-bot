@@ -85,7 +85,7 @@ async function ask(force) {
   finally { clearTimeout(slow); }
 }
 function ready(code) {
-  $('code').replaceChildren(...[...code].flatMap((ch, i) => { const b = document.createElement('b'); b.textContent = ch; return i === 4 ? [document.createElement('i'), b] : [b]; }));
+  $('code').replaceChildren(...[...code].flatMap((ch, i) => { const b = document.createElement('b'); b.textContent = ch; b.style.setProperty('--i', i); return i === 4 ? [document.createElement('i'), b] : [b]; }));
   $('code').setAttribute('aria-label', [...code].join(' ')); $('code').dataset.code = code;
   $('codenum').textContent = full.nice; $('copy').textContent = T('Code copy karein', 'Copy code');
   show('done'); emit('code', code); watch(run, false);
@@ -131,7 +131,7 @@ function theme(t, save) {
   document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
   if (save) { try { localStorage.setItem('boss-theme', t); } catch {} emit('theme', t); }
 }
-swatches.forEach((b, i) => { b.addEventListener('click', () => theme(b.dataset.t, true)); b.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); const n = swatches[(i + d + 4) % 4]; n.focus(); theme(n.dataset.t, true); } }); });
+swatches.forEach((b, i) => { b.addEventListener('click', () => theme(b.dataset.t, true)); b.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); const n = swatches[(i + d + swatches.length) % swatches.length]; n.focus(); theme(n.dataset.t, true); } }); });
 theme(document.documentElement.dataset.theme, false);
 
 const given = query.get('number'); if (given) { $('number').value = given; const r = hint(true); if (r.ok) { full = r; ask(false); } }
