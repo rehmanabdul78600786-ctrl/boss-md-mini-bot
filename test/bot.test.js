@@ -346,7 +346,7 @@ test('BOSS ke apne plugins: cards, duel, raid, wrapped, seal; @tag aur reply sah
 test('site: dono zabanein, commands ki asli list, privacy page, admin google mein nahi', async t => {
     const bot = await startBot(newDb(), ++port); t.after(bot.stop); const page = await (await bot.get('/')).text();
     for (const x of ['data-en="Get my code"', 'id="plans"', 'href="/privacy"']) assert.ok(page.includes(x), x);
-    for (const f of ['hero.js', 'pair.js', 'lang.js', 'site.css', 'neon.woff2', 'icon.svg', 'og.png', ...['raat', 'raat-aadmi', 'sign', 'surkh', 'chamra', 'hoodie', 'certificate', 'birthday'].map(x => `pics/${x}.webp`)]) assert.equal((await bot.get(`/site/${f}`)).status, 200, f);
+    for (const f of ['hero.js', 'scenes.js', 'pair.js', 'lang.js', 'site.css', 'neon.woff2', 'icon.svg', 'og.png', ...['raat', 'raat-aadmi', 'sign', 'surkh', 'chamra', 'hoodie', 'certificate', 'birthday'].map(x => `pics/${x}.webp`)]) assert.equal((await bot.get(`/site/${f}`)).status, 200, f);
     const c = await (await bot.get('/site/commands.json')).json(); assert.ok(c.total > 250 && c.list.length === c.total); assert.equal(new Set(c.list.map(x => x.n)).size, c.total);
     for (const n of ['song', 'daily', 'quotecard', 'hug']) assert.ok(c.list.some(x => x.n === n), n);
     const p = await bot.get('/privacy'); assert.equal(p.status, 200); assert.match(await p.text(), /What we store/); assert.match(await (await bot.get('/robots.txt')).text(), /Disallow: \/admin/);
