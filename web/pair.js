@@ -137,12 +137,9 @@ theme(document.documentElement.dataset.theme, false);
 const given = query.get('number'); if (given) { $('number').value = given; const r = hint(true); if (r.ok) { full = r; ask(false); } }
 
 // ---------- Zaban ----------
-const wa = text => `https://wa.me/923076411099?text=${encodeURIComponent(text)}`;
 function words() {
   if (!$('ask').hidden) hint(false);
   $('copy').textContent = T('Code copy karein', 'Copy code'); $('again').textContent = T('Dobara koshish karein', 'Try again');
-  $('biz').href = wa(T('Assalam o Alaikum, mujhe apne karobar ke liye WhatsApp bot chahiye. Mera kaam: ', 'Hello, I want a WhatsApp bot for my business. I sell: '));
-  $('setup').href = wa(T('Assalam o Alaikum, mujhe BOSS MD ka setup chahiye.', 'Hello, I want the BOSS MD setup service.'));
   if (all) drawCommands();
 }
 document.addEventListener('boss:lang', words);
