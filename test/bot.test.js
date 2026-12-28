@@ -393,6 +393,21 @@ test('group commands: ijazat, sahi shakhs, Boss aur bot mehfooz, bari command co
     await bot.tell({ cmd: 'message', number: n, text: '.removeall2 confirm', group }); await sleep(4500); assert.deepEqual(bot.sent.filter(x => x.op).map(x => x.a[1]), [M]);
 });
 
+test('bot info: ginti, nakami, .botinfo Boss aur aam user ke liye alag, login ke baghair band, restart par bachti hai', async t => {
+    const { files, nums: [n] } = seed(1), db = newDb(files), env = { OWNER_NUMBER: n, RENDER_GIT_COMMIT: 'abcdef1234', RENDER_EXTERNAL_URL: 'https://mera.example' }; let bot = await startBot(db, ++port, env); t.after(() => bot.stop());
+    assert.equal((await bot.get('/admin/api/bot')).status, 401); assert.equal((await bot.get('/admin/api/check', { method: 'POST' })).status, 401);
+    await bot.login(); assert.equal((await bot.get('/admin/api/check', { method: 'POST', headers: { cookie: bot.cookie } })).status, 403, 'CSRF ke baghair nahi');
+    await bot.until(x => x.users[0]?.status === 'online'); await bot.tell({ cmd: 'spy', number: n });
+    const text = async (q, o = {}) => { bot.sent.length = 0; await bot.tell({ cmd: 'message', number: n, text: q, ...o }); for (let i = 0; i < 100 && !bot.screen().some(x => x.text || x.caption); i++) await sleep(100); await bot.still(900); return JSON.stringify(bot.screen()); };
+    await text('.ping'); const mine = await text('.botinfo'); assert.match(mine, /https:\/\/mera\.example\/admin#\/bot/); assert.match(mine, /Today: \d+ commands/); assert.match(mine, /abcdef1/);
+    const other = await text('.botinfo', { group: '1203633333@g.us', from: '888@lid' }); assert.match(other, /mera\.example/); assert.doesNotMatch(other, /admin#|Memory|Today:|abcdef1/, 'aam user ko andar ki baat nahi');
+    const { status, body } = await bot.api('/admin/api/bot'); assert.equal(status, 200); assert.equal(body.version.running, 'abcdef1'); assert.ok(body.usage.today.n >= 3); assert.ok(body.commands.total > 100);
+    assert.deepEqual(Object.values(body.keys).map(x => typeof x), ['boolean', 'boolean']); assert.doesNotMatch(JSON.stringify(body), new RegExp(`${n}|888@|ghp_|"code"`));
+    const before = body.usage.today.n; await bot.stop(); bot = await startBot(db, ++port, env); await bot.login();
+    for (let i = 0; i < 50 && !(await bot.api('/admin/api/bot')).body.usage.loaded; i++) await sleep(100);
+    assert.equal((await bot.api('/admin/api/bot')).body.usage.today.n, before, 'restart par ginti bachi');
+});
+
 test('hifazat: anti-link waghera, warning 3 par bahar, restart ke baad yaad; welcome, anti-delete, afk, remind, sticker, ttt', async t => {
     const { files, nums: [n] } = seed(1), db = newDb(files), env = { OWNER_NUMBER: n, GROUPS_SAVE_MS: '200', REMIND_TICK_MS: '300' }; let bot = await startBot(db, ++port, env); t.after(() => bot.stop()); await bot.login();
     const ready = async () => { await bot.until(x => x.users[0]?.status === 'online'); await bot.tell({ cmd: 'spy', number: n }); }; await ready();

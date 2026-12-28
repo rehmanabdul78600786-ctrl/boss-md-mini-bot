@@ -150,6 +150,8 @@ const router = express.Router();
 const auth = createAuth();
 const stats = createStats({ storage: require('./lib/statsStorage'), log: m => console.error(`[BOSS CONTROL] ${m}`) });
 const statsReady = stats.start();
+const { usage } = require('./lib/usage');
+usage.start();
 if (!auth.enabled) console.log(chalk.yellow(`[BOSS CONTROL] Dashboard band hai. Env mein set karein: ${auth.missing.join(', ')}`));
 
 // ========== SMART CACHE ==========
@@ -1178,7 +1180,9 @@ async function mishuPair(number, res = null, { ref = null, auto = false } = {}) 
                                               mek.message?.documentMessage?.contextInfo?.stanzaId
                             };
 
-                            await cmd.function(show.conn, mek, m, context);
+                            const began = Date.now(); let error = null;
+                            try { await cmd.function(show.conn, mek, m, context); } catch (e) { error = e.message || 'error'; throw e; }
+                            finally { usage.hit(cmd.pattern, { ms: Date.now() - began, group: isGroup, error: error || mek.bossFail }); }
                             await show.end();
                         } catch (e) {
                             console.error("[ ❌ ] Command error", e.message);
@@ -1426,7 +1430,7 @@ router.use('/force-code', needNumber,
 router.use('/pair-status', needNumber, rateLimit({ max: 150, windowMs: MIN, keyOf: byIp }));
 
 // ---------- Admin ----------
-router.use('/admin', createAdminRouter({ auth, stats, disconnect: disconnectNumber }));
+router.use('/admin', createAdminRouter({ auth, stats, disconnect: disconnectNumber, info: require('./lib/botInfo') }));
 router.use([
     '/users', '/active', '/status', '/disconnect', '/force-reset', '/check-session',
     '/react', '/auto-react', '/auto-vote', '/auto-react-vote',
@@ -2654,7 +2658,7 @@ process.on('exit', () => {
 // Band hone se pehle stats likho, phir aam tareeqe se band ho jao.
 for (const signal of ['SIGTERM', 'SIGINT']) {
     process.once(signal, async () => {
-        await Promise.race([Promise.all([stats.stop(), sessionSaver.flush().then(saveAllKeys), groupWatch.save(true), groupStore.flush()]), delay(20000)]);
+        await Promise.race([Promise.all([stats.stop(), usage.stop(), sessionSaver.flush().then(saveAllKeys), groupWatch.save(true), groupStore.flush()]), delay(20000)]);
         process.kill(process.pid, signal);
     });
 }

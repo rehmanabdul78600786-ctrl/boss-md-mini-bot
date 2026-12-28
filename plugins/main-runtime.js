@@ -3,7 +3,7 @@ const config = require('../config');
 const { bossBox } = require('../lib/style');
 
 mishu({
-    pattern: 'runtime', alias: ['uptime', 'alive', 'status', 'botinfo'], desc: 'How long the bot has been running', category: 'main', react: '⏱️', filename: __filename
+    pattern: 'runtime', alias: ['uptime', 'alive', 'status'], desc: 'How long the bot has been running', category: 'main', react: '⏱️', filename: __filename
 }, async (conn, mek, m, { from }) => {
     const s = Math.floor(process.uptime());
     await conn.sendMessage(from, { image: { url: require('../lib/brand').pic() }, caption: bossBox(config.BOT_NAME, [

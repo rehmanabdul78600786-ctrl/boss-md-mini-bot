@@ -87,3 +87,13 @@ test('dashboard ka hisaab: din Pakistan ke waqt se, 7 din mein gaye, search, CSV
     assert.equal(Core.mask('923001234567'), '92300****567');
     for (const n of [0, 1, 500, 1500]) assert.equal(Core.places(n, 150).points.length, n, `ring ${n}`);
 });
+
+test('usage: conflict par bhi ginti na khoye na dobara ho, 30 din se purana nikal jaye', async () => {
+    const { createUsage } = require('../lib/usage'); let store = null, sha = 0, clash = true, at = Date.UTC(2026, 0, 1, 12);
+    const storage = { read: async () => ({ data: store && JSON.parse(JSON.stringify(store)), sha }), write: async (f, d, had) => {
+        if (clash) { clash = false; store = { days: { '2026-01-01': { n: 10, bad: 1, group: 0, ms: 0, h: [], c: { play: [10, 1] } } }, errors: [] }; sha = 9; throw Object.assign(new Error('409'), { conflict: true }); }
+        assert.equal(had, sha); store = JSON.parse(JSON.stringify(d)); return ++sha; } };
+    const u = createUsage({ storage, now: () => at }); u.hit('play', { ms: 100 }); u.hit('play', { error: 'token ghp_abcdefghijklmnop 923001234567' }); await u.flush();
+    assert.deepEqual(store.days['2026-01-01'].c.play, [12, 2]); await u.flush(); assert.equal(store.days['2026-01-01'].n, 12); assert.doesNotMatch(JSON.stringify(store.errors), /ghp_a|923001234567/);
+    for (let i = 0; i < 35; i++) { at += 864e5; u.hit('menu'); } await u.flush(); assert.equal(Object.keys(store.days).length, 30); assert.equal(u.report().days.length, 14);
+});

@@ -96,7 +96,7 @@
   // ---------- Login ----------
   function showLogin(message) {
     stopped = true; clearTimeout(timer);
-    Object.assign(S, { csrf: null, version: null, users: [], events: [], server: null, okAt: 0, failed: false, news: null, q: '' });
+    Object.assign(S, { csrf: null, version: null, users: [], events: [], server: null, okAt: 0, failed: false, news: null, q: '', bot: null, botAt: 0, botErr: null });
     S.shown.clear(); S.byId.clear(); ring = null; viewKey = '';
     for (const d of [$('detail'), $('confirm')]) { if (d.open) d.close(); d.replaceChildren(); }
     $('view').replaceChildren(); $('app').hidden = true;
@@ -140,7 +140,7 @@
   }
 
   // ---------- Screens ----------
-  const TABS = [['', 'Overview', 'overview'], ['users', 'Users', 'users'], ['ref', 'Ref', 'ref'], ['server', 'Server', 'server']];
+  const TABS = [['', 'Overview', 'overview'], ['users', 'Users', 'users'], ['bot', 'Bot', 'bot'], ['ref', 'Ref', 'ref'], ['server', 'Server', 'server']];
   const VERB = { joined: 'jura', reconnected: 'wapas online', disconnected: 'offline hua', logged_out: 'chala gaya' };
   function where() {
     const [p, qs] = location.hash.replace(/^#\/?/, '').split('?');
@@ -168,6 +168,7 @@
     notice(); ticks();
     if (!S.okAt || changed || !$('view').firstChild || $('view').firstChild.dataset.wait) { render(false); detail(where().user); }
     else if (where().tab === 'server') render(false);
+    if (where().tab === 'bot') loadBot();
   }
   function ticks() {
     const f = $('fresh'), secs = Math.floor((Date.now() - S.okAt) / 1000);
@@ -196,7 +197,7 @@
     // Update par focus aur likha hua text apni jagah rahe.
     const f = document.activeElement, key = view.contains(f) ? f.dataset.key : null, sel = key && f.selectionStart;
     if (w.tab === '' ) overview(view);
-    else { ring = null; view.replaceChildren(w.tab === 'users' ? users(w) : w.tab === 'ref' ? refs() : server()); }
+    else { ring = null; view.replaceChildren(w.tab === 'users' ? users(w) : w.tab === 'ref' ? refs() : w.tab === 'bot' ? bot() : server()); }
     if (key) { const e = view.querySelector(`[data-key="${CSS.escape(key)}"]`); if (e) { e.focus({ preventScroll: true }); if (sel != null && e.setSelectionRange) try { e.setSelectionRange(sel, sel); } catch (_) {} } }
     else if (navigated && !$('detail').open) view.focus({ preventScroll: true });
   }
@@ -385,6 +386,55 @@
       rows.length ? h('ul', { class: 'refs' }, rows.map(r => h('li', {}, h('div', { class: 'top' }, h('b', {}, r.ref || (r.key === 'direct' ? 'Seedha, bina ref ke' : 'Maloom nahi (purane users)')), h('span', {}, h('span', { class: 'num' }, String(r.count)), h('span', { class: 'dim' }, ` (${r.online} online)`))),
         h('div', { class: `meter ${r.ref ? '' : 'plain'}`, 'aria-hidden': 'true' }, s('svg', {}, s('rect', { width: `${r.count / total * 100}%`, height: '6', rx: '3' })))))) : h('p', { class: 'empty' }, 'Abhi koi user nahi. Neeche se link banayein aur bhejein.')),
       h('section', { class: 'maker' }, h('h2', {}, 'Naya ref link banayein'), h('label', { for: 'ref-in', class: 'dim' }, 'Jis ko link dena hai us ka naam'), input, err, out, btn));
+  }
+
+  // ---- Bot
+  const GROUP = { download: 'Downloads', group: 'Group', ai: 'AI', audio: 'Awaz', media: 'Photo', tools: 'Tools', fun: 'Khel', bot: 'Bot' };
+  let botBusy = false, checkBusy = false;
+  async function loadBot(force) {
+    if (botBusy || (!force && Date.now() - (S.botAt || 0) < 20000)) return;
+    botBusy = true;
+    try { S.bot = await call('/bot', { timeout: 30000 }); S.botErr = null; }
+    catch (e) { if (e.status === 401) return showLogin('Login ka waqt khatam ho gaya. Dobara login karein.'); S.botErr = e.status ? e.message : 'Server ne jawab nahi diya.'; }
+    finally { botBusy = false; S.botAt = Date.now(); }
+    if (!stopped && where().tab === 'bot') render(false);
+  }
+  async function check() {
+    checkBusy = true; render(false);
+    try { const r = await call('/check', { method: 'POST', timeout: 40000 }); if (S.bot) S.bot.services = r; }
+    catch (e) { if (e.status === 401) return showLogin('Login ka waqt khatam ho gaya. Dobara login karein.'); toast('Check nahi ho saka. Dobara dabayein.'); }
+    finally { checkBusy = false; }
+    if (!stopped && where().tab === 'bot') render(false);
+  }
+  function days(list) {
+    const W = 700, H = 170, B = 24, top = Math.max(1, ...list.map(d => d.n)), slot = W / list.length, y = v => (H - B - 8) * v / top;
+    const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', role: 'img', 'aria-label': `14 din ki commands. Aaj ${list[list.length - 1].n}.` });
+    list.forEach((d, i) => {
+      const x = i * slot + slot * .18, w = slot * .64, all = y(d.n), bad = y(d.bad);
+      svg.append(s('rect', { class: 'bar-m', x, width: w, y: H - B - all, height: all, rx: 3 }), s('rect', { class: 'bar-m bad', x, width: w, y: H - B - bad, height: bad, rx: 3 }), s('title', {}, `${C.shortDay(d.key)}: ${d.n}`));
+    });
+    return h('div', { class: 'chart' }, svg);
+  }
+  function bot() {
+    const b = S.bot;
+    if (!b) return h('div', {}, h('h1', {}, 'Bot'), S.botErr ? h('div', { class: 'empty' }, h('p', {}, S.botErr), h('button', { class: 'btn', type: 'button', onclick: () => loadBot(true) }, 'Dobara koshish karein')) : h('p', { class: 'dim', 'aria-busy': 'true' }, 'Bot ki maloomat aa rahi hai'));
+    const u = b.usage, v = b.version, row = (t, ...x) => h('div', {}, h('dt', {}, t), h('dd', {}, ...x)), fact = (n, t, bad) => h('div', {}, h('span', { class: `num ${bad && n ? 'bad' : ''}` }, String(n)), h('span', {}, t));
+    const bars = (rows, max, small) => h('ul', { class: 'cmdrows' }, rows.map(r => h('li', {}, h('code', {}, r.label), h('div', { class: `meter ${small ? 'plain' : ''}`, 'aria-hidden': 'true' }, s('svg', {}, s('rect', { width: `${r.n / max * 100}%`, height: '6', rx: '3' }))), h('span', {}, String(r.n), r.bad ? h('small', {}, `${r.bad} nakam`) : null))));
+    const sv = b.services.list, down = sv.filter(x => !x.ok).length;
+    return h('div', { class: 'bot' },
+      h('div', { class: 'full' }, h('h1', {}, 'Bot'), h('p', { class: 'dim' }, `${b.name}, ${b.commands.total} commands`)),
+      v.old ? h('div', { class: 'ready full' }, h('b', {}, 'Naya version tayyar hai'), h('span', {}, `Abhi ${v.running} chal raha hai, naya ${v.latest} hai: ${v.message}`), h('span', { class: 'dim' }, 'Render par Manual Deploy, phir Deploy latest commit dabayein.'))
+        : v.running && v.latest ? h('div', { class: 'ready good full' }, h('b', {}, 'Sab se naya version chal raha hai'), h('span', { class: 'dim' }, `${v.running}: ${v.message}`)) : null,
+      h('section', { class: 'full' }, h('div', { class: 'facts' }, fact(u.today.n, 'commands aaj'), fact(u.today.bad, 'nakam aaj', true), fact(u.week.n, 'commands 7 din mein'))),
+      h('section', {}, h('div', { class: 'head' }, h('h2', {}, '14 din'), h('div', { class: 'key' }, h('span', {}, h('i'), 'Sab'), h('span', { class: 'b' }, h('i'), 'Nakam'))), u.days.some(d => d.n) ? [days(u.days), h('details', {}, h('summary', {}, 'Din ke hisaab se list'), h('table', {}, h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Din'), h('th', { scope: 'col' }, 'Commands'))), h('tbody', {}, [...u.days].reverse().map(d => h('tr', {}, h('td', {}, C.shortDay(d.key)), h('td', {}, d.bad ? `${d.n} (${d.bad} nakam)` : String(d.n)))))))] : h('p', { class: 'dim' }, 'Ginti ab shuru hui hai. Koi command chalegi to yahan dikhegi.')),
+      h('section', {}, h('h2', {}, 'Sab se zyada chalne wali, 7 din'), u.top.length ? bars(u.top.map(r => ({ ...r, label: `${b.prefix}${r.name}` })), u.top[0].n) : h('p', { class: 'dim' }, 'Abhi koi command nahi chali.')),
+      h('section', {}, h('h2', {}, 'Haal hi ki nakamiyan'), u.errors.length ? h('ul', { class: 'feed' }, u.errors.map(e => h('li', { class: 'line' }, icon('alert', 'k-logged_out'), h('div', {}, h('b', {}, `${b.prefix}${e.cmd}`), h('small', {}, e.why)), time(e.at)))) : h('p', { class: 'dim' }, 'Koi nakami record nahi hui.')),
+      h('section', {}, h('div', { class: 'head' }, h('h2', {}, 'Bahar ke servers (API)'), h('button', { class: 'btn', type: 'button', 'data-key': 'check', disabled: checkBusy, onclick: check }, checkBusy ? 'Dekh raha hoon' : 'Abhi check karein')),
+        sv.length ? [h('p', { class: 'dim' }, down ? `${down} band, ${sv.length - down} theek. ` : 'Sab jawab de rahe hain. ', time(b.services.at)), h('ul', { class: 'svc' }, sv.map(x => h('li', {}, h('b', {}, x.name), h('span', { class: `status ${x.ok ? 'k-online' : 'k-logged_out'}` }, icon(x.ok ? 'online' : 'alert'), x.ok ? 'Khula' : 'Band'), h('small', {}, x.used), h('span', { class: 'ms' }, x.ok ? `${x.ms} ms` : x.why))))] : h('p', { class: 'dim' }, 'Gaane, video aur AI in servers se aate hain. Button dabayein to pata chalega kaun sa band hai.')),
+      h('section', {}, h('h2', {}, 'Commands ki qismein'), bars(b.commands.groups.map(g => ({ label: GROUP[g.name] || g.name, n: g.n })), b.commands.groups[0].n, true)),
+      h('section', {}, h('h2', {}, 'Tafseel'), h('dl', { class: 'rows' },
+        row('Kitni dair se chal raha hai', h('span', { 'data-span': b.startedAt }, C.span(now() - b.startedAt))), row('Memory', `${b.memory} MB, had ${b.memoryLimit} MB`), row('Aakhri command', u.last ? time(u.last) : 'Server start hone ke baad koi nahi'),
+        row('Aaj ka ausat waqt', u.today.n ? `${(u.today.ms / 1000).toFixed(1)} second` : 'Abhi maloom nahi'), row('Aaj groups mein', String(u.today.group)), row('Prefix', b.prefix), row('AI ki apni chabi', b.keys.groq || b.keys.gemini ? [b.keys.groq && 'Groq', b.keys.gemini && 'Gemini'].filter(Boolean).join(', ') : 'Nahi lagi, muft servers chal rahe hain'), row('Node', b.node), row('Owner', b.owner))));
   }
 
   // ---- Server

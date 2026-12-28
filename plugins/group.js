@@ -27,7 +27,7 @@ function group(pattern, alias, desc, react, need, bot, run, category = 'group') 
         const find = jid => participants.find(p => ids(p).includes(user(jid))) || { id: jid };
         const targets = () => [...new Map([...(m.mentionedJid || []), ...(m.mentionedJid?.length || !m.quoted?.participant ? [] : [m.quoted.participant])].map(find).map(p => [p.id, p])).values()];
         const say = (title, lines, mentions = []) => conn.sendMessage(from, { text: bossBox(title, [].concat(lines)), mentions }, { quoted: mek });
-        try { await run({ ...ctx, conn, mek, m, number, safe, find, targets, say, cfg: S.get(number, from), set: x => S.set(number, from, x) }); } catch (e) {
+        try { await run({ ...ctx, conn, mek, m, number, safe, find, targets, say, cfg: S.get(number, from), set: x => S.set(number, from, x) }); } catch (e) { if (!e.friendly) mek.bossFail = e.message;
             const why = String(e?.message || e);
             console.error(`[${pattern}]`, why);
             await reply(/not-authorized|forbidden|403/i.test(why) ? '🛡️ WhatsApp refused. Make me a group admin first.' : /rate|429/i.test(why) ? '⏳ Too fast for WhatsApp. Wait a minute and try again.' : `❌ ${why}`);

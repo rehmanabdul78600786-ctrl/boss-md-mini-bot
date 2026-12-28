@@ -15,7 +15,7 @@ const P = config.PREFIX || '.';
 const num = n => String(n).replace(/\D/g, '');
 const tag = j => `@${user(j)}`;
 const add = (pattern, alias, category, desc, react, run) => mishu({ pattern, alias, category, desc, react, filename: __filename }, async (conn, mek, m, ctx) => {
-    try { await run({ ...ctx, conn, mek, m, number: num(ctx.botNumber) }); } catch (e) { console.error(`[${pattern}]`, e.message); await ctx.reply(`❌ ${e.friendly || e.message}`); }
+    try { await run({ ...ctx, conn, mek, m, number: num(ctx.botNumber) }); } catch (e) { if (!e.friendly) mek.bossFail = e.message; console.error(`[${pattern}]`, e.message); await ctx.reply(`❌ ${e.friendly || e.message}`); }
 });
 const boss = run => ctx => (ctx.isOwner ? run(ctx) : ctx.reply('👑 Only the Boss can use this.'));
 

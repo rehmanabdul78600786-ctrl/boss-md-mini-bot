@@ -24,7 +24,7 @@ function add(pattern, alias, react, category, desc, example, run) {
             await mark('⏳');
             await run({ q, send: c => conn.sendMessage(ctx.from, c, { quoted: mek }) });
             await mark('✅');
-        } catch (e) {
+        } catch (e) { if (!e.friendly) mek.bossFail = String(e.response?.status || e.message);
             console.error(`[${pattern}]`, e.message);
             await mark('❌');
             await ctx.reply(e.friendly || `❌ *${P}${pattern}* failed. All servers are busy, please try again in a moment.`);
