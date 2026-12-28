@@ -343,6 +343,23 @@ test('BOSS ke apne plugins: cards, duel, raid, wrapped, seal; @tag aur reply sah
     assert.match((await send('.unseal 7860', { quoted: code, quotedFrom: A }))[0].text, /meet me at 9/); assert.match((await send('.unseal 1111', { quoted: code, quotedFrom: A }))[0].text, /Wrong password/);
 });
 
+test('nayi commands: sikkay restart par bachte hain, khel ka jawab, notes apne apne, API band ho to saaf paigham', async t => {
+    const { files, nums: [n] } = seed(1), db = newDb(files); let bot = await startBot(db, ++port, { GROUPS_SAVE_MS: '200' }); t.after(() => bot.stop());
+    await bot.login(); await bot.until(x => x.users[0]?.status === 'online'); await bot.tell({ cmd: 'spy', number: n });
+    const group = '1203631112@g.us', A = '923001110001@s.whatsapp.net', B = '923001110002@s.whatsapp.net';
+    const send = async (text, o = {}) => { bot.sent.length = 0; await bot.tell({ cmd: 'message', number: n, text, group, from: A, name: 'Ali', ...o }); await bot.still(700); return bot.screen(); };
+    const txt = r => r[0]?.text || r[0]?.caption || '';
+    const total = Number(/Total: ([\d,]+)/.exec(txt(await send('.daily')))[1].replace(',', '')); assert.ok(total >= 300);
+    assert.match(txt(await send('.daily')), /Too soon/);
+    const [, a, b, c] = /(\d+) × (\d+) \+ (\d+)/.exec(txt(await send('.mathgame')));
+    assert.equal((await send('sab theek hai')).length, 0, 'aam baat par chup');
+    assert.match(txt(await send(String(a * b + +c), { from: B })), /923001110002 got it/); assert.equal((await send(String(a * b + +c))).length, 0, 'khel khatam');
+    await send('.note doodh lana'); assert.match(txt(await send('.notes')), /doodh lana/); assert.match(txt(await send('.notes', { from: B })), /No notes/);
+    assert.match(txt(await send('.unit 5 marla sqft')), /1,361.25/); assert.match(txt(await send('.crypto')), /not answering/);
+    await sleep(600); await bot.stop(); bot = await startBot(db, ++port); await bot.login(); await bot.until(x => x.users[0]?.status === 'online'); await bot.tell({ cmd: 'spy', number: n });
+    assert.ok(txt(await send('.wallet')).replace(/,/g, '').includes(`*${total}*`), 'restart ke baad sikkay'); assert.match(txt(await send('.notes')), /doodh lana/);
+});
+
 test('group commands: ijazat, sahi shakhs, Boss aur bot mehfooz, bari command confirm mangti hai', async t => {
     const { files, nums: [n] } = seed(1), bot = await startBot(newDb(files), ++port, { OWNER_NUMBER: n }); t.after(bot.stop); await bot.login();
     await bot.until(x => x.users[0]?.status === 'online'); await bot.tell({ cmd: 'spy', number: n });

@@ -134,10 +134,7 @@ add('apk', ['app', 'apkdownload'], '📱', 'download', 'Android app', 'WhatsApp'
 // ---------- AI ----------
 const SYSTEM = `You are ${config.BOT_NAME}, the WhatsApp assistant of Abdul Rehman. Reply briefly and clearly, in the language the user writes in.`;
 const words = r => typeof r === 'string' ? r.trim() : [r?.response, r?.answer, r?.text, r?.reply, r?.message, r?.content, r?.output].find(x => typeof x === 'string' && x.trim());
-const spare = [
-    q => async () => words(await qapi('/ai/gemini', { q })),
-    q => async () => { const { data } = await client.get(`https://text.pollinations.ai/${encodeURIComponent(q)}`, { params: { system: SYSTEM }, timeout: 45000, responseType: 'text' }); return words(data); }
-];
+const spare = [q => () => require('../lib/brain').think(q, SYSTEM), q => async () => words(await qapi('/ai/gemini', { q }))];
 for (const [name, alias, title, first] of [
     ['ai', ['bot', 'gpt', 'gpt4'], '🤖 AI', q => qapi('/ai/gpt', { prompt: q, system: SYSTEM })],
     ['openai', ['chatgpt', 'gpt3'], '🧠 OpenAI', q => qapi('/ai/openai', { prompt: q })],

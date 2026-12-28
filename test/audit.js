@@ -9,7 +9,7 @@ const names = [...new Set(fs.readdirSync(path.join(__dirname, '../plugins')).fla
 }).concat((process.argv[2] || '').split(',').filter(Boolean)))].filter(n => !SKIP.has(n));
 const OK = /^https?:\/\/(raw\.githubusercontent\.com\/rehmanabdul78600786-ctrl|github\.com\/rehmanabdul78600786-ctrl|boss-abdul-rehman\.vercel\.app|boss-md-pairing\.onrender\.com|whatsapp\.com\/channel\/(0029VbC210i2P59dHYVlXW1K|x|ID)|chat\.whatsapp\.com\/(BVsM31RAp4QBXZCd8SEiIN|x)|wa\.me\/923076411099)/i;
 const { commands } = require('../mishu');
-for (const f of ['boss-fun', 'emotional-tools', 'menu', 'audio-editor']) require(`../plugins/${f}`);
+for (const f of ['boss-fun', 'boss-extras', 'boss-photo', 'boss-brain', 'emotional-tools', 'menu', 'audio-editor']) require(`../plugins/${f}`);
 for (const c of commands) if (c.pattern && !SKIP.has(String(c.pattern)) && !names.includes(String(c.pattern))) names.push(String(c.pattern));
 if (process.env.ONLY) names.splice(0, names.length, ...names.filter(n => process.env.ONLY.split(',').includes(n)));
 (async () => {
