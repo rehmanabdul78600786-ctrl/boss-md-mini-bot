@@ -343,6 +343,14 @@ test('BOSS ke apne plugins: cards, duel, raid, wrapped, seal; @tag aur reply sah
     assert.match((await send('.unseal 7860', { quoted: code, quotedFrom: A }))[0].text, /meet me at 9/); assert.match((await send('.unseal 1111', { quoted: code, quotedFrom: A }))[0].text, /Wrong password/);
 });
 
+test('site: dono zabanein, commands ki asli list, privacy page, admin google mein nahi', async t => {
+    const bot = await startBot(newDb(), ++port); t.after(bot.stop); const page = await (await bot.get('/')).text();
+    for (const x of ['data-en="Get my code"', 'id="plans"', 'href="/privacy"']) assert.ok(page.includes(x), x);
+    const c = await (await bot.get('/site/commands.json')).json(); assert.ok(c.total > 250 && c.list.length === c.total); assert.equal(new Set(c.list.map(x => x.n)).size, c.total);
+    for (const n of ['song', 'daily', 'quotecard', 'hug']) assert.ok(c.list.some(x => x.n === n), n);
+    const p = await bot.get('/privacy'); assert.equal(p.status, 200); assert.match(await p.text(), /What we store/); assert.match(await (await bot.get('/robots.txt')).text(), /Disallow: \/admin/);
+});
+
 test('nayi commands: sikkay restart par bachte hain, khel ka jawab, notes apne apne, API band ho to saaf paigham', async t => {
     const { files, nums: [n] } = seed(1), db = newDb(files); let bot = await startBot(db, ++port, { GROUPS_SAVE_MS: '200' }); t.after(() => bot.stop());
     await bot.login(); await bot.until(x => x.users[0]?.status === 'online'); await bot.tell({ cmd: 'spy', number: n });

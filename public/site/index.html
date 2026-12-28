@@ -3,33 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Boss MD Mini | Apna WhatsApp bot jorein</title>
-<meta name="description" content="Number likhein, code lein aur Boss MD Mini ko apne WhatsApp se jorein. 177 commands: downloads, groups, AI, audio aur bohat kuch.">
+<title>Boss MD Mini | Connect a WhatsApp bot to your number</title>
+<meta name="description" content="Connect Boss MD Mini to your own WhatsApp with one code. Downloads, group control, AI, stickers, games and more. Free, in English and Roman Urdu.">
+<link rel="canonical" href="https://boss-md-pairing.onrender.com/">
+<meta property="og:type" content="website"><meta property="og:title" content="Boss MD Mini, a WhatsApp bot on your own number"><meta property="og:description" content="Enter your number, get a code, done. Free."><meta property="og:url" content="https://boss-md-pairing.onrender.com/"><meta property="og:image" content="https://boss-md-pairing.onrender.com/site/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#04140f">
 <link rel="icon" href="/site/icon.svg" type="image/svg+xml">
 <link rel="preload" href="/site/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/site/site.css">
-<script>try{var t=localStorage.getItem('boss-theme');if(/^(zamurrad|shahi|neelam|yaqoot)$/.test(t))document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{var t=localStorage.getItem('boss-theme');if(/^(zamurrad|shahi|neelam|yaqoot)$/.test(t))document.documentElement.dataset.theme=t}catch(e){}
+(function(){var l;try{l=new URLSearchParams(location.search).get('lang')||localStorage.getItem('boss-lang')||(/Karachi/.test(Intl.DateTimeFormat().resolvedOptions().timeZone)?'ur':'en')}catch(e){}document.documentElement.lang=l==='en'?'en':'ur-Latn'})()</script>
 </head>
 <body>
 <div class="word" aria-hidden="true">BOSS</div>
 <canvas id="stage" aria-hidden="true"></canvas>
 <header>
   <a class="mark" href="#top">Boss MD Mini</a>
-  <div class="themes" role="radiogroup" aria-label="Rang chunein">
+  <div class="tools"><button type="button" class="lang" id="lang">English</button><div class="themes" role="radiogroup" aria-label="Rang chunein">
     <button type="button" role="radio" data-t="zamurrad"><i></i><span>Zamurrad</span></button>
     <button type="button" role="radio" data-t="shahi"><i></i><span>Shahi</span></button>
     <button type="button" role="radio" data-t="neelam"><i></i><span>Neelam</span></button>
     <button type="button" role="radio" data-t="yaqoot"><i></i><span>Yaqoot</span></button>
-  </div>
+  </div></div>
 </header>
 <main id="top">
 <section class="hero">
   <div class="grab" id="grab" aria-hidden="true"></div>
   <div class="panel" id="panel">
     <div id="ask">
-      <h1>Apna WhatsApp bot jorein</h1>
-      <p class="sub">Number likhein, code lein, bot chal para.</p>
+      <h1 data-en="Put a bot on your WhatsApp">Apna WhatsApp bot jorein</h1>
+      <p class="sub" data-en="Enter your number, get a code, done.">Number likhein, code lein, bot chal para.</p>
       <form id="form" novalidate>
         <label for="number">WhatsApp number</label>
         <div class="phone" id="phone">
@@ -37,72 +40,81 @@
           <input id="number" type="tel" inputmode="tel" autocomplete="tel" placeholder="0307 1234567" aria-describedby="hint" required>
         </div>
         <p id="hint" class="hint" role="status">0307 likhein ya +92 307, dono chalte hain.</p>
-        <button class="go" id="go" type="submit">Code lein</button>
+        <button class="go" id="go" type="submit" data-en="Get my code">Code lein</button>
       </form>
-      <p class="tiny">Aap ka number aur connection status admin dekh sakta hai.</p>
+      <p class="proof"><b id="count"></b></p>
+      <p class="tiny" data-en="Your number and connection status are visible to the admin. &lt;a href=&quot;/privacy&quot;&gt;What we store&lt;/a&gt;">Aap ka number aur connection status admin dekh sakta hai. <a href="/privacy">Hum kya rakhte hain</a></p>
     </div>
     <div id="wait" hidden aria-live="polite">
-      <h2>Code ban raha hai</h2>
-      <p class="sub">WhatsApp se code aa raha hai. <span id="waitnum"></span></p>
+      <h2 data-en="Making your code">Code ban raha hai</h2>
+      <p class="sub"><span data-en="Asking WhatsApp for a code.">WhatsApp se code aa raha hai.</span> <span id="waitnum"></span></p>
       <div class="bar"><i></i></div>
     </div>
     <div id="done" hidden>
-      <h2 id="done-h" tabindex="-1">Yeh code WhatsApp mein likhein</h2>
+      <h2 id="done-h" tabindex="-1" data-en="Type this code in WhatsApp">Yeh code WhatsApp mein likhein</h2>
       <p class="sub">Number: <b id="codenum"></b></p>
       <div class="code" id="code" role="text"></div>
-      <div class="two"><button class="go" id="copy" type="button">Code copy karein</button><button class="ghost" id="redo" type="button">Naya code</button></div>
-      <ol class="how"><li>Phone par WhatsApp ki notification aye to us par tap karein.</li><li>Na aye to WhatsApp, <b>Linked devices</b>, <b>Link a device</b>, phir <b>Link with phone number instead</b>.</li><li>Upar wala code likhein.</li></ol>
+      <div class="two"><button class="go" id="copy" type="button">Code copy karein</button><button class="ghost" id="redo" type="button" data-en="New code">Naya code</button></div>
+      <ol class="how"><li data-en="When a WhatsApp notification appears, tap it.">Phone par WhatsApp ki notification aye to us par tap karein.</li><li data-en="If not: WhatsApp, &lt;b&gt;Linked devices&lt;/b&gt;, &lt;b&gt;Link a device&lt;/b&gt;, then &lt;b&gt;Link with phone number instead&lt;/b&gt;.">Na aye to WhatsApp, <b>Linked devices</b>, <b>Link a device</b>, phir <b>Link with phone number instead</b>.</li><li data-en="Type the code above.">Upar wala code likhein.</li></ol>
       <p class="live" id="live" role="status"></p>
     </div>
     <div id="win" hidden>
-      <h2 id="win-h" tabindex="-1">Bot jur gaya</h2>
-      <p class="sub">WhatsApp par aap ko Boss MD Mini ka message aa raha hai. Kisi bhi chat mein <b>.menu</b> likhein.</p>
-      <div class="two"><a class="go" id="open" href="https://wa.me/">WhatsApp kholein</a><button class="ghost" id="more" type="button">Aur jorein</button></div>
-      <p class="tiny">Bot band karna ho: WhatsApp, Linked devices, is device par tap, phir Log out.</p>
+      <h2 id="win-h" tabindex="-1" data-en="Your bot is connected">Bot jur gaya</h2>
+      <p class="sub" data-en="Boss MD Mini is sending you a message on WhatsApp. Type &lt;b&gt;.menu&lt;/b&gt; in any chat.">WhatsApp par aap ko Boss MD Mini ka message aa raha hai. Kisi bhi chat mein <b>.menu</b> likhein.</p>
+      <div class="two"><a class="go" id="open" href="https://wa.me/" data-en="Open WhatsApp">WhatsApp kholein</a><button class="ghost" id="more" type="button" data-en="Connect another">Aur jorein</button></div>
+      <p class="tiny" data-en="To stop the bot: WhatsApp, Linked devices, tap this device, then Log out.">Bot band karna ho: WhatsApp, Linked devices, is device par tap, phir Log out.</p>
     </div>
     <div id="fail" hidden>
       <h2 id="fail-h" tabindex="-1"></h2>
       <p class="sub" id="fail-p"></p>
-      <div class="two"><button class="go" id="again" type="button">Dobara koshish karein</button><button class="ghost" id="edit" type="button">Number badlein</button></div>
+      <div class="two"><button class="go" id="again" type="button">Dobara koshish karein</button><button class="ghost" id="edit" type="button" data-en="Change number">Number badlein</button></div>
     </div>
   </div>
 </section>
 
 <section class="story" id="story" aria-label="Jorne ka tareeqa">
   <div class="stick">
-    <article class="step on"><h2>Number likhein</h2><p>0307 ho ya +92 307, dono chalte hain. Country code hum khud lagate hain.</p></article>
-    <article class="step"><h2>8 harf ka code lein</h2><p>Code sirf aap ke number ke liye banta hai aur thori der baad khatam ho jata hai. Kisi ko na dein.</p></article>
-    <article class="step"><h2>WhatsApp mein likhein</h2><p>Code dalte hi bot jur jata hai aur aap ko message bhejta hai. Phir .menu likhein.</p></article>
+    <article class="step on"><h2 data-en="Enter your number">Number likhein</h2><p data-en="Any country works. Local or international format, both are fine.">0307 ho ya +92 307, dono chalte hain. Country code hum khud lagate hain.</p></article>
+    <article class="step"><h2 data-en="Get an 8-letter code">8 harf ka code lein</h2><p data-en="It works for your number only and expires after a short time. Never share it.">Code sirf aap ke number ke liye banta hai aur thori der baad khatam ho jata hai. Kisi ko na dein.</p></article>
+    <article class="step"><h2 data-en="Type it in WhatsApp">WhatsApp mein likhein</h2><p data-en="The bot connects right away and sends you a message. Then type .menu">Code dalte hi bot jur jata hai aur aap ko message bhejta hai. Phir .menu likhein.</p></article>
   </div>
 </section>
 
 <div class="solid">
-<section class="cmds">
-  <h2>177 commands, aik nuqte se</h2>
-  <p class="lead">Har command ek nuqte se shuru hoti hai. Chat mein likhein aur dekhein.</p>
-  <dl>
-    <div><dt>Downloads</dt><dd><code>.song</code> <code>.video</code> <code>.tiktok</code> <code>.fb</code> <code>.ig</code> <code>.spotify</code> <code>.apk</code></dd></div>
-    <div><dt>Group</dt><dd><code>.tagall</code> <code>.kick</code> <code>.promote</code> <code>.mute</code> <code>.antilink</code> <code>.poll</code></dd></div>
-    <div><dt>AI</dt><dd><code>.ai</code> <code>.gemini</code> <code>.deepseek</code> <code>.aimusic</code></dd></div>
-    <div><dt>Audio</dt><dd><code>.bass</code> <code>.robot</code> <code>.nightcore</code> <code>.slow</code> <code>.reverse</code></dd></div>
-    <div><dt>Tools</dt><dd><code>.weather</code> <code>.pray</code> <code>.qr</code> <code>.trt</code> <code>.wiki</code> <code>.ss</code></dd></div>
-    <div><dt>Mazay</dt><dd><code>.ship</code> <code>.truth</code> <code>.dare</code> <code>.8ball</code> <code>.joke</code> <code>.meme</code></dd></div>
-  </dl>
+<section class="cmds" id="commands">
+  <h2 data-en="Find a command">Command dhoondein</h2>
+  <p class="lead" data-en="Every command starts with a dot. Type it in any chat.">Har command ek nuqte se shuru hoti hai. Kisi bhi chat mein likhein.</p>
+  <div class="find"><label for="q" data-en="Search">Talaash</label><input id="q" type="search" autocomplete="off" placeholder="sticker, song, group"></div>
+  <div class="cats" id="cats" role="group" aria-label="Categories"></div>
+  <p class="found" id="found" role="status"></p>
+  <ul class="list" id="list"></ul>
+  <button class="ghost wide" id="moreCmds" type="button" hidden data-en="Show more">Aur dikhayein</button>
+</section>
+<section class="plans" id="plans">
+  <h2 data-en="Need more than the free bot?">Muft bot se zyada chahiye?</h2>
+  <p class="lead" data-en="The bot on this page is free. These are for people who want their own.">Is page wala bot muft hai. Yeh un ke liye hai jo apna alag bot chahte hain.</p>
+  <div class="offers">
+    <article class="big"><h3 data-en="A bot for your business">Aap ke karobar ka bot</h3><p data-en="Price list, orders, timings and common questions, answered in your shop&#x27;s name. Tell me what you sell and I will send a price before any work starts.">Rate list, order, waqt aur aam sawal, sab ka jawab aap ki dukaan ke naam se. Batayein aap kya bechte hain, kaam se pehle qeemat bata di jayegi.</p><a class="go" id="biz" href="https://wa.me/923076411099" data-en="Ask for a price">Qeemat poochein</a></article>
+    <article><h3>BOSS MD Full <b>$35</b></h3><p data-en="The big version with an English setup guide. Runs on your own server and number. One payment on Whop.">Bara version, English setup guide ke sath. Aap ke apne server aur number par chalta hai. Whop par aik hi dafa payment.</p><a class="ghost" href="https://whop.com/boss-lab/boss-md-whatsapp-bot-full/" rel="noopener" data-en="See it on Whop">Whop par dekhein</a></article>
+    <article><h3><span data-en="Setup done for you">Setup main kar dun</span> <b>$29</b></h3><p data-en="Added to a bot you bought. I put it on your server and connect your number and API keys.">Khareede hue bot ke sath. Main aap ke server par lagata hoon, number aur API keys jorta hoon.</p><a class="ghost" id="setup" href="https://wa.me/923076411099" data-en="Ask on WhatsApp">WhatsApp par poochein</a></article>
+  </div>
 </section>
 <section class="faq">
-  <h2>Masla aye to</h2>
-  <details><summary>WhatsApp par notification nahi ayi</summary><p>Koi baat nahi, code phir bhi chalta hai. WhatsApp kholein, Linked devices, Link a device, Link with phone number instead, phir code likhein.</p></details>
-  <details><summary>"Couldn't link device" aa raha hai</summary><p>Dekhein ke code usi number ke WhatsApp mein likh rahe hain jo yahan likha tha. Code purana ho gaya ho to Naya code dabayein.</p></details>
-  <details><summary>Bot jura hai magar jawab nahi deta</summary><p>.ping likh kar dekhein. Jawab na aye to WhatsApp ke Linked devices se is device ko Log out karein aur yahan se dobara jorein.</p></details>
-  <details><summary>Bot kaise band karun</summary><p>WhatsApp, Linked devices, is device par tap, phir Log out. Bot foran band ho jata hai.</p></details>
+  <h2 data-en="If something goes wrong">Masla aye to</h2>
+  <details><summary data-en="No notification came on WhatsApp">WhatsApp par notification nahi ayi</summary><p data-en="The code still works. Open WhatsApp, Linked devices, Link a device, Link with phone number instead, then type the code.">Koi baat nahi, code phir bhi chalta hai. WhatsApp kholein, Linked devices, Link a device, Link with phone number instead, phir code likhein.</p></details>
+  <details><summary data-en="It says &quot;Couldn&#x27;t link device&quot;">"Couldn't link device" aa raha hai</summary><p data-en="Check that you are typing the code in the WhatsApp of the same number you entered here. If the code is old, tap New code.">Dekhein ke code usi number ke WhatsApp mein likh rahe hain jo yahan likha tha. Code purana ho gaya ho to Naya code dabayein.</p></details>
+  <details><summary data-en="The bot is connected but does not reply">Bot jura hai magar jawab nahi deta</summary><p data-en="Try .ping first. If nothing comes back, log out this device in WhatsApp under Linked devices and connect again here.">.ping likh kar dekhein. Jawab na aye to WhatsApp ke Linked devices se is device ko Log out karein aur yahan se dobara jorein.</p></details>
+  <details><summary data-en="Is it safe to connect my number">Kya apna number jorna mehfooz hai</summary><p data-en="The bot becomes a linked device, so it can read and send messages on that number while it is connected. Use a second number if you can, never share your code, and log out any time from Linked devices. &lt;a href=&quot;/privacy&quot;&gt;What we store&lt;/a&gt;">Bot aap ka linked device banta hai, is liye jab tak jura hai us number ke message parh aur bhej sakta hai. Ho sake to doosra number istemal karein, code kisi ko na dein, aur jab chahein Linked devices se Log out karein. <a href="/privacy">Hum kya rakhte hain</a></p></details>
+  <details><summary data-en="How do I stop the bot">Bot kaise band karun</summary><p data-en="WhatsApp, Linked devices, tap this device, then Log out. The bot stops right away.">WhatsApp, Linked devices, is device par tap, phir Log out. Bot foran band ho jata hai.</p></details>
 </section>
 <footer>
-  <a class="go" href="#top" id="totop">Apna bot jorein</a>
-  <nav aria-label="Raabta"><a href="https://whatsapp.com/channel/0029VbC210i2P59dHYVlXW1K">Channel</a><a href="https://chat.whatsapp.com/BVsM31RAp4QBXZCd8SEiIN">Group</a><a href="https://wa.me/923076411099">Owner se baat</a><a href="https://github.com/rehmanabdul78600786-ctrl/boss-md-mini-bot">GitHub</a></nav>
-  <p>Abdul Rehman ne banaya, Pakistan. Yeh WhatsApp ka official bot nahi; ghalat istemal par number ban ho sakta hai.</p>
+  <a class="go" href="#top" id="totop" data-en="Connect my bot">Apna bot jorein</a>
+  <nav aria-label="Raabta"><a href="https://whatsapp.com/channel/0029VbC210i2P59dHYVlXW1K">Channel</a><a href="https://chat.whatsapp.com/BVsM31RAp4QBXZCd8SEiIN">Group</a><a href="https://wa.me/923076411099" data-en="Talk to the owner">Owner se baat</a><a href="https://github.com/rehmanabdul78600786-ctrl/boss-md-mini-bot">GitHub</a><a href="https://boss-abdul-rehman.vercel.app" data-en="My other work">Mera baqi kaam</a><a href="/privacy" data-en="Privacy and rules">Privacy aur usool</a></nav>
+  <p data-en="Made by Abdul Rehman in Pakistan. This is not an official WhatsApp product. Spam or misuse can get a number banned.">Abdul Rehman ne banaya, Pakistan. Yeh WhatsApp ka official bot nahi; ghalat istemal par number ban ho sakta hai.</p>
 </footer>
 </div>
 </main>
+<script src="/site/lang.js"></script>
 <script src="/site/pair.js" defer></script>
 <script src="/site/scene.js" defer></script>
 </body>

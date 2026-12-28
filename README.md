@@ -4,7 +4,7 @@
 
 <h1>BOSS MD MINI</h1>
 
-**WhatsApp ka tez multi-device bot: 177 commands, apni pairing site aur live admin dashboard.**
+**WhatsApp ka tez multi-device bot: 319 commands, apni pairing site aur live admin dashboard.**
 
 <a href="https://render.com/deploy?repo=https://github.com/rehmanabdul78600786-ctrl/boss-md-mini-bot"><img src="https://img.shields.io/badge/Deploy_to_Render-e0ae55?style=for-the-badge&logo=render&logoColor=black" alt="Deploy to Render"></a>
 <a href="https://whatsapp.com/channel/0029VbC210i2P59dHYVlXW1K"><img src="https://img.shields.io/badge/WhatsApp_Channel-0f7a4a?style=for-the-badge&logo=whatsapp&logoColor=white" alt="WhatsApp Channel"></a>
@@ -80,7 +80,7 @@ Ring ka har roshan nuqta aik online user hai. Koi jure to naya nuqta jalta hai, 
 - History session repo ki `stats/users.json` aur `stats/events.json` (aakhri 1000) mein jati hai, 60 second mein aik dafa aur server band hote waqt. Server achanak crash ho to aakhri 60 second ki history ja sakti hai.
 - Purane users ki join tareekh "Maloom nahi" rehti hai. Server ke apne restart ko kisi user ka ana jana nahi gina jata.
 - Admin login zaroori: `/users`, `/active`, `/status`, `/check-session`, `/react`, `/auto-react`, `/auto-vote`, `/auto-react-vote`, `/channel-react*`. `/disconnect` aur `/force-reset` sirf POST hain, login aur CSRF token ke sath.
-- Khule raste: `/`, `/ping`, aur rate limit ke sath `/code`, `/force-code`, `/pair-status`.
+- Khule raste: `/`, `/privacy`, `/site/commands.json`, `/ping`, aur rate limit ke sath `/code`, `/force-code`, `/pair-status`.
 
 </details>
 

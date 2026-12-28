@@ -1344,6 +1344,13 @@ router.get('/', (req, res) => {
     res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'SAMEORIGIN', 'Cache-Control': 'no-cache' });
     res.sendFile(path.join(__dirname, 'public', 'site', 'index.html'));
 });
+router.get('/privacy', (req, res) => {
+    res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'SAMEORIGIN', 'Cache-Control': 'no-cache' });
+    res.sendFile(path.join(__dirname, 'public', 'site', 'privacy.html'));
+});
+router.get('/site/commands.json', (req, res) => { res.set({ 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=300' }); res.json(require('./lib/commandList').commandList()); });
+router.get('/robots.txt', (req, res) => res.type('text/plain').send('User-agent: *\nDisallow: /admin\nAllow: /\nSitemap: https://boss-md-pairing.onrender.com/sitemap.xml\n'));
+router.get('/sitemap.xml', (req, res) => res.type('application/xml').send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://boss-md-pairing.onrender.com/</loc></url><url><loc>https://boss-md-pairing.onrender.com/privacy</loc></url></urlset>'));
 router.use('/site', express.static(path.join(__dirname, 'public', 'site'), { index: false, redirect: false }));
 
 // ---------- Socket band karna ----------
